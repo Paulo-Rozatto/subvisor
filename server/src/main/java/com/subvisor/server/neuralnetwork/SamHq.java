@@ -24,11 +24,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import lombok.extern.slf4j.Slf4j;
+
 import static org.opencv.core.CvType.CV_32F;
 import static org.opencv.core.CvType.CV_8UC1;
 
 // todo: log errors here
 
+@Slf4j
 public class SamHq {
     final private OrtEnvironment env;
     final private OrtSession encoderSession;
@@ -37,19 +40,34 @@ public class SamHq {
     private OrtSession decoderSession;
 
     public SamHq() {
-        try {
-            byte[] encoder = Objects.requireNonNull(getClass().getResourceAsStream("/models/encoder.onnx")).readAllBytes();
-            byte[] decoder = Objects.requireNonNull(getClass().getResourceAsStream("/models/decoder.onnx")).readAllBytes();
+        env = OrtEnvironment.getEnvironment();
+        OrtSession loadedEncoder = null;
+        OrtSession loadedDecoder = null;
 
-            env = OrtEnvironment.getEnvironment();
-            encoderSession = env.createSession(encoder, new OrtSession.SessionOptions());
-            decoderSession = env.createSession(decoder, new OrtSession.SessionOptions());
-        } catch (IOException | NullPointerException | OrtException e) {
+        try (InputStream encoderStream = getClass().getResourceAsStream("/models/encoder.onnx");
+             InputStream decoderStream = getClass().getResourceAsStream("/models/decoder.onnx")) {
+            if (encoderStream == null || decoderStream == null) {
+                log.warn("HQ-SAM ONNX models (/models/encoder.onnx, /models/decoder.onnx) not found. AI prediction will be disabled until models are provided.");
+            } else {
+                loadedEncoder = env.createSession(encoderStream.readAllBytes(), new OrtSession.SessionOptions());
+                loadedDecoder = env.createSession(decoderStream.readAllBytes(), new OrtSession.SessionOptions());
+            }
+        } catch (IOException | OrtException e) {
             throw new RuntimeException(e);
         }
+
+        encoderSession = loadedEncoder;
+        decoderSession = loadedDecoder;
+    }
+
+    public boolean isAvailable() {
+        return encoderSession != null && decoderSession != null;
     }
 
     public String run(String imagePath, String maskPrompt, String promptPoints, String promptLabels) {
+        if (!isAvailable()) {
+            throw new IllegalStateException("HQ-SAM ONNX models (/models/encoder.onnx and /models/decoder.onnx) are not loaded.");
+        }
         Mat imageMat = Imgcodecs.imread(imagePath);
 //        Mat maskMat = maskPrompt.isEmpty() ? null : fillMask(maskPrompt, imageMat.size());
 //        disbling it because it looks buggy
@@ -143,7 +161,9 @@ public class SamHq {
     public void updateDecoderSession(InputStream stream) {
         try {
             byte[] decoder = stream.readAllBytes();
-            decoderSession.close();
+            if (decoderSession != null) {
+                decoderSession.close();
+            }
             decoderSession = env.createSession(decoder, new OrtSession.SessionOptions());
         } catch (IOException | OrtException e) {
             throw new RuntimeException(e);

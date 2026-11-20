@@ -18,7 +18,7 @@ import java.nio.file.Paths;
 @SpringBootApplication
 @Slf4j
 public class App implements WebMvcConfigurer {
-    public static String DATA_DIR_PATH;
+    public static String DATA_DIR_PATH = getOrCreateDataDirs();
 
     private static String getOrCreateDataDirs() {
         final String homePath = System.getProperty("user.home");
