@@ -14,7 +14,6 @@ import { ClassesHandler } from "./classes-handler.js";
 import { SettingsHandler } from "./settings-handler.js";
 import { focus } from "../app.js";
 import { setUiPolyLength } from "./infos-handler.js";
-import { showToast } from "../toast.js";
 
 const modal = document.querySelector("#points-manager-modal");
 const openHeaderBtn = document.querySelector("#points-manager-button");
@@ -346,7 +345,6 @@ function applyNewPoints(newPoints, successMessage) {
     emitStateChange("polygon-points");
     refreshModalState();
     showInlineFeedback(successMessage, "success");
-    showToast(successMessage, "success", 2400);
 }
 
 function handleApplyResample() {

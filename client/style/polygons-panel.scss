@@ -55,19 +55,27 @@
     flex-shrink: 0;
 }
 
-.side-icon-btn {
+.btn.side-icon-btn {
     height: 28px;
     min-height: 28px;
     width: 28px;
     min-width: 28px;
     padding: 0;
     font-size: 0.85rem;
+    line-height: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 4px;
     box-shadow: none;
     border: 1px solid rgba($color: $accent, $alpha: 0.25);
+
+    i {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        overflow: visible;
+    }
 
     &.btn-danger:hover:not(:disabled) {
         background-color: #c62828;
@@ -279,7 +287,7 @@
         color: $dark-accent;
     }
 
-    .side-icon-btn {
+    .btn.side-icon-btn {
         border-color: rgba($color: $dark-accent, $alpha: 0.28);
     }
 }
