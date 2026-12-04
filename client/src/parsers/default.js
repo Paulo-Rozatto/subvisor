@@ -43,7 +43,8 @@ export function parse(fileName, fileText) {
             });
         }
 
-        const className = el.tagName == 'points' ? el.parentElement.tagName : el.tagName;
+        const className =
+            el.tagName === "points" ? el.parentElement.tagName : el.tagName;
 
         annotations.push({
             class: classes.get(className),
