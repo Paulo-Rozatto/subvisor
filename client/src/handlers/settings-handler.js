@@ -22,7 +22,9 @@ const DEFAULT = {
 const settings = { ...DEFAULT };
 
 function opacityToHex(opacity) {
-    return Math.round(255 * opacity).toString(16);
+    return Math.round(255 * Math.min(1, Math.max(0, opacity)))
+        .toString(16)
+        .padStart(2, "0");
 }
 
 function load() {
