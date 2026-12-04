@@ -1,9 +1,10 @@
+@use "colors" as *;
+@use "stats-bar" as *;
+@use "datasets-list" as *;
+@use "custom-select" as *;
+@use "form" as *;
+@use "modals" as *;
 @import "../node_modules/bootstrap-icons/font/bootstrap-icons.css";
-@import "colors";
-@import "stats-bar";
-@import "datasets-list";
-@import "custom-select";
-@import "form";
 
 * {
     box-sizing: border-box;
@@ -245,6 +246,7 @@ aside {
     @include dark-datasets-list;
     @include dark-custom-select;
     @include dark-form;
+    @include dark-modals;
 
     body {
         color: $dark-accent;

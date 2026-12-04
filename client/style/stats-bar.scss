@@ -1,3 +1,5 @@
+@use "colors" as *;
+
 .stats-bar {
     display: flex;
     flex-direction: row;
@@ -35,6 +37,14 @@
 
     .text-highlight {
         color: $hover;
+    }
+
+    #current-image {
+        display: inline-block;
+        max-width: 35vw;
+        vertical-align: bottom;
+        white-space: nowrap;
+        text-overflow: ellipsis;
     }
 
     select {

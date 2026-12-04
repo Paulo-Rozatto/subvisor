@@ -1,19 +1,78 @@
+@use "colors" as *;
+
 #datasets-modal {
     display: flex;
     flex-direction: column;
-    min-height: 50vh;
-    height: 50vh;
+    gap: 0.75rem;
+    min-height: 60vh;
+    max-height: 85vh;
+    height: auto;
 
-    div {
-        height: 60px;
-        min-height: 60px;
-        display: flex;
-        align-items: center;
+    small {
+        font-family: "Courier New", Courier, monospace;
+    }
+}
+
+.upload-drop-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 1rem;
+    border: 2px dashed $hover;
+    border-radius: 6px;
+    background-color: rgba($color: $primary, $alpha: 0.25);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    i.bi-cloud-arrow-up {
+        font-size: 2rem;
+        color: $selection;
+    }
+
+    p {
+        margin-bottom: 0;
+        font-size: 1rem;
     }
 
     small {
-        font-family: 'Courier New', Courier, monospace;
+        font-size: 0.8rem;
+        opacity: 0.9;
     }
+
+    &:hover,
+    &.drag-over {
+        background-color: rgba($color: $selection, $alpha: 0.15);
+        border-color: $selection;
+    }
+
+    .upload-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 0.35rem;
+
+        .btn {
+            height: 36px;
+            min-height: 36px;
+            padding: 0.45rem 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+    }
+}
+
+.server-datasets-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.9rem;
+    flex-wrap: wrap;
 }
 
 #datasets-list {
@@ -22,6 +81,8 @@
     padding: 5px;
     border: 1px dotted $base-light;
     overflow-y: auto;
+    min-height: 120px;
+    max-height: 28vh;
     flex: 1;
 
     li {
@@ -31,13 +92,16 @@
         border-bottom: 1px solid $accent;
         font-family: monospace;
         padding: 0.5rem;
+        font-size: 0.95rem;
     }
 
-    .dir {
+    .dir,
+    .img-file {
         cursor: pointer;
     }
 
-    .dir:hover {
+    .dir:hover,
+    .img-file:hover {
         background-color: $hover;
         color: $base;
     }
@@ -47,11 +111,50 @@
         font-family: "bootstrap-icons";
         padding-right: 0.5rem;
     }
+
+    .img-file::before {
+        content: "\F42A";
+        font-family: "bootstrap-icons";
+        padding-right: 0.5rem;
+    }
+
+    .empty-state {
+        justify-content: center;
+        text-align: center;
+        border-bottom: none;
+        opacity: 0.85;
+        font-family: sans-serif;
+        font-size: 0.9rem;
+        padding: 1.2rem 0.8rem;
+    }
+}
+
+.datasets-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
 }
 
 @mixin dark-datasets-list {
+    .upload-drop-area {
+        border-color: $dark-hover;
+        background-color: rgba($color: $dark-primary, $alpha: 0.55);
+
+        i.bi-cloud-arrow-up {
+            color: $dark-selection;
+        }
+
+        &:hover,
+        &.drag-over {
+            background-color: rgba($color: $dark-selection, $alpha: 0.2);
+            border-color: $dark-selection;
+        }
+    }
+
     #datasets-list {
-        li:hover {
+        li.dir:hover,
+        li.img-file:hover {
             background-color: $dark-hover;
             color: $dark-base;
         }
