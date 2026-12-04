@@ -4,13 +4,34 @@ Ferramenta de anotação de imagens (segmentação por polígonos) com prediçã
 
 ## Funcionalidades
 
-- **Anotação manual de polígonos:** criação e edição de vértices em Canvas 2D com zoom centrado no cursor, pan, seleção múltipla, rotação da ordem dos pontos e histórico Undo/Redo (20 passos por imagem).
+- **Anotação manual de polígonos:** criação e edição de vértices em Canvas 2D com arestas desenhadas desde o 2º ponto, zoom centrado no cursor, pan, seleção múltipla, rotação da ordem dos pontos e histórico Undo/Redo (20 passos por imagem, cobrindo pontos, criação, exclusão e troca de classe).
+- **Finalização explícita e dicas contextuais:** finalize o polígono em edição pelo botão **Finalizar** na barra superior, por **duplo clique** no canvas ou pela tecla `Esc`, com dica contextual dinâmica no rodapé indicando o estado da ferramenta (incluindo que clicar dentro do polígono selecionado adiciona um novo vértice).
+- **Painel lateral de polígonos da imagem:** lista sincronizada com o canvas mostrando cor da classe, nome da classe e quantidade de bolinhas de cada polígono, com filtro por classe, ordenação (ordem, classe ou nº de bolinhas) e ações por item (selecionar/focar no canvas, trocar classe, ocultar/mostrar individual ou em lote e excluir com Undo/Redo e autosave).
 - **Gerenciamento de classes:** modal dedicado para listar, selecionar, criar, editar/renomear e excluir classes (cor, limite de pontos e enumeração de vértices), com migração automática para `default` em caso de exclusão.
-- **Gerenciamento de pontos ("bolinhas"):** reamostragem uniforme de polígonos para `N` vértices exatos, simplificação fechada de contorno (Ramer–Douglas–Peucker) e configuração de limite de pontos por classe ou global.
+- **Gerenciamento de bolinhas (vértices):** modal repaginado e acessível (navegação por teclado, foco automático, `Esc` fecha e feedback inline sem `alert()`) com hierarquia clara: status do polígono selecionado, ajuste de quantidade com slider/presets (`4`–`64`, `÷2`, `×2`), simplificação de contorno com prévia em tempo real (Ramer–Douglas–Peucker preservando ≥ 3 vértices) e limites por classe ou global.
+- **Carregamento de arquivos e estado vazio orientativo:** abertura de arquivos ou pastas locais, arrastar e soltar, navegação em `~/subvisor/datasets` com estado vazio orientando a usar **Abrir arquivo(s)** ou copiar imagens para `~/subvisor/datasets`.
 - **Predição assistida por IA (HQ-SAM):** segmentação via prompt de pontos (objeto/fundo) ou caixa (*bounding box*), troca dinâmica de checkpoints do decoder ONNX e cache de embeddings em memória e disco.
 - **Persistência e autosave:** gravação automática com *debounce* (1,5 s) e salvamento manual (`Ctrl+S` / `Ctrl+Shift+S`) tanto via backend quanto diretamente em pastas locais via *File System Access API*.
 - **Exportação:** empacotamento `.zip` contendo XML padrão, XML legado ("Folhas") e COCO JSON, com opção de download pelo navegador ou gravação direta em diretório local via backend.
 - **Interface e empacotamento:** tema claro/escuro, controle visual de encerramento do servidor (botão na barra superior + *System Tray*) e geração de pacote nativo Linux (`app-image` e `.deb`) via `jpackage` com frontend e runtime Java embutidos.
+
+## Atalhos de Teclado e Mouse
+
+| Atalho / Ação | Efeito |
+|---------------|--------|
+| Clique esquerdo (canvas vazio) | Inicia novo polígono no modo de edição |
+| Clique esquerdo (em polígono não selecionado) | Seleciona o polígono no canvas e destaca no painel lateral |
+| Clique esquerdo (dentro ou fora do polígono selecionado) | Adiciona um novo vértice na aresta mais próxima |
+| Arrastar vértice (botão esquerdo) | Move a bolinha (vértice) selecionada |
+| Botão direito + arrastar | Move a imagem (pan) |
+| Roda do mouse (scroll) | Zoom centrado no cursor |
+| `Esc` / Duplo clique / Botão **Finalizar** | Finaliza o polígono selecionado (ou fecha modal/seletor aberto; `Esc` descarta rascunho com `< 3` pontos) |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer alterações na imagem atual (pontos, classe, criação e exclusão) |
+| `Ctrl+S` / `Ctrl+Shift+S` | Salvar imagem atual / Salvar todas as imagens |
+| `Ctrl+Clique` / `Shift+Clique` em vértices | Seleção múltipla de vértices (individual ou contínua) |
+| `Delete` / `Backspace` | Remove vértice(s) selecionado(s) (exclui o polígono se restarem `< 3`) |
+| `←` / `→` | Rotaciona a numeração/ordem dos vértices do polígono selecionado |
+| `Enter` (modo IA) | Executa predição HQ-SAM com os pontos ou caixa informados |
 
 ## Stack Tecnológica
 
@@ -40,21 +61,25 @@ Ferramenta de anotação de imagens (segmentação por polígonos) com prediçã
 ```text
 .
 ├── client/
-│   ├── index.html                    # Interface principal, modais e barra de status
+│   ├── index.html                    # Interface principal, painel lateral, modais e barra de status
 │   ├── eslint.config.mjs             # Configuração ESLint 9 (flat config)
-│   ├── style/                        # SCSS modular (colors, style, stats-bar, datasets-list, custom-select, form, modals)
+│   ├── style/                        # SCSS modular (colors, style, stats-bar, datasets-list, custom-select, form, modals, polygons-panel)
+│   ├── test/                         # Testes unitários Node (`node --test`) para geometria, hit-test, filtros e ordenação
 │   └── src/
 │       ├── index.js                  # Entrypoint da aplicação
-│       ├── app.js                    # Estado global, eventos de canvas e atalhos de teclado
-│       ├── renderer.js               # Renderização Canvas 2D (zoom, pan, vértices, enumeração, spinners)
+│       ├── app.js                    # Estado global, eventos de canvas, finalização de polígonos e atalhos
+│       ├── renderer.js               # Renderização Canvas 2D (zoom, pan, vértices, enumeração, ocultação, spinners)
 │       ├── tools.js                  # Modos de ferramenta (Edit, PredictPoints, PredictBox)
 │       ├── polygon-points.js         # Algoritmos geométricos (reamostragem uniforme e Douglas-Peucker fechado)
+│       ├── polygon-utils.js          # Lógica pura (hit-test, ordenação, filtros e validação de limites)
+│       ├── events.js                 # Barramento leve de sincronização de estado da UI
+│       ├── toast.js                  # Notificações toast não bloqueantes
 │       ├── storage.js                # Abstração de persistência (backend REST vs File System Access API)
 │       ├── autosave.js               # Debounce de salvamento automático e proteção contra edições concorrentes
-│       ├── history.js                # Pilha de Undo/Redo por imagem
+│       ├── history.js                # Pilha de Undo/Redo por imagem (pontos, classe, criação e exclusão)
 │       ├── api-consumer.js           # Cliente HTTP para /api/*
 │       ├── utils.js                  # Utilitários geométricos e controle de modais
-│       ├── handlers/                 # Controladores de UI (classes, pontos, datasets, drag-drop, export, settings, theme, infos, checkpoints, shutdown)
+│       ├── handlers/                 # Controladores de UI (polygons, classes, pontos, datasets, drag-drop, export, settings, theme, infos, checkpoints, shutdown)
 │       └── parsers/                  # Serialização e leitura (default XML, Folhas XML, COCO JSON)
 └── server/
     ├── build.gradle                  # Dependências, testes e tasks de empacotamento jpackage
@@ -114,12 +139,14 @@ cd server
 ./gradlew test
 ./gradlew bootRun
 
-# Frontend (dev server na porta 1234, build e lint)
+# Frontend (dev server na porta 1234, build, testes e lint)
 cd client
 npm install
 npm start
 npm run build
-npx eslint .
+npm test
+npx eslint src
+npx prettier --check src style
 
 # Pacotes nativos Linux com frontend e JVM embutidos (saída em server/build/dist/)
 cd server
