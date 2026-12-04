@@ -60,7 +60,7 @@ export function parse(fileName, fileText) {
         if (elClass === classes.default) {
             elClass = /square/.test(el.tagName)
                 ? folhasClasses[0]
-                : {...folhasClasses[1]};
+                : { ...folhasClasses[1] };
             elClass.name = el.tagName;
 
             classes.push(elClass);

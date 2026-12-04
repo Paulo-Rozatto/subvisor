@@ -99,7 +99,10 @@ export function resamplePolygon(points, targetCount) {
         const segLen = edgeLengths[edgeIdx];
         const ratio =
             segLen > 0
-                ? Math.max(0, Math.min(1, (targetDist - edgeStartDist) / segLen))
+                ? Math.max(
+                      0,
+                      Math.min(1, (targetDist - edgeStartDist) / segLen)
+                  )
                 : 0;
 
         result.push({

@@ -116,7 +116,10 @@ export async function loadLocalDirectoryHandle(dirHandle) {
     for await (const [key, value] of dirHandle.entries()) {
         if (IMAGE_FILE_REGEX.test(key) && value.kind === "file") {
             images.push(await value.getFile());
-        } else if (key.toLowerCase().endsWith(".xml") && value.kind === "file") {
+        } else if (
+            key.toLowerCase().endsWith(".xml") &&
+            value.kind === "file"
+        ) {
             const file = await value.getFile();
             file.folder = "";
             annotations.push(file);
@@ -133,7 +136,10 @@ export async function loadLocalDirectoryHandle(dirHandle) {
     for (const folder of folders) {
         if (folder !== null) {
             for await (const [key, value] of folder.entries()) {
-                if (key.toLowerCase().endsWith(".xml") && value.kind === "file") {
+                if (
+                    key.toLowerCase().endsWith(".xml") &&
+                    value.kind === "file"
+                ) {
                     const file = await value.getFile();
                     file.folder = folder.name;
                     annotations.push(file);
@@ -160,7 +166,10 @@ export async function loadLocalDirectoryHandle(dirHandle) {
     mountLocalImages(images, annotations, store, dirName);
 }
 
-export async function loadLocalFiles(fileList, fallbackTitle = "Arquivos locais") {
+export async function loadLocalFiles(
+    fileList,
+    fallbackTitle = "Arquivos locais"
+) {
     const allFiles = Array.from(fileList || []);
     const images = [];
     const annotations = [];
@@ -226,9 +235,7 @@ async function onDrop(e) {
         );
 
         const handles = await Promise.all(
-            items.map((item) =>
-                item.getAsFileSystemHandle().catch(() => null)
-            )
+            items.map((item) => item.getAsFileSystemHandle().catch(() => null))
         );
 
         const dirHandle = handles.find(
