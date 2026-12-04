@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -74,22 +74,24 @@ public class NNApi {
         log.info("Loading checkpoint '{}'.", checkpoint);
 
         if (Objects.equals(checkpoint, "Default")) {
-            InputStream defaultDecoder = getClass().getResourceAsStream("/models/decoder.onnx");
-            if (defaultDecoder == null) {
-                log.warn("Default ONNX decoder (/models/decoder.onnx) not found.");
-                return;
+            try (InputStream defaultDecoder = getClass().getResourceAsStream("/models/decoder.onnx")) {
+                if (defaultDecoder == null) {
+                    log.warn("Default ONNX decoder (/models/decoder.onnx) not found.");
+                    return;
+                }
+                samHq.updateDecoderSession(defaultDecoder);
+                currentCheckpoint = checkpoint;
+            } catch (IOException e) {
+                log.error("Failed to load default checkpoint.", e);
             }
-            samHq.updateDecoderSession(defaultDecoder);
-            currentCheckpoint = checkpoint;
             return;
         }
 
         Path path = Paths.get(CHECKPOINTS_PATH.toString(), checkpoint);
-        try {
-            InputStream stream = new FileInputStream(path.toString());
+        try (InputStream stream = new FileInputStream(path.toString())) {
             samHq.updateDecoderSession(stream);
             currentCheckpoint = checkpoint;
-        } catch (FileNotFoundException e) {
+        } catch (IOException e) {
             log.error("Failed to load checkpoint '{}'.", checkpoint, e);
         }
     }

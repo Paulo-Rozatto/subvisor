@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import com.subvisor.server.models.EmbeddingPair;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 public class Embeddings {
     final private static Map<String, EmbeddingPair> embeddingMap = new HashMap<>();
     final private static long[] imageShape = {1, 256, 64, 64};
@@ -36,6 +38,7 @@ public class Embeddings {
             intermEmbeddings = OnnxTensor.createTensor(env, intermEmbeddings.getFloatBuffer(), intermShape);
             embeddingMap.put(imagePath, new EmbeddingPair(imageEmbeddings, intermEmbeddings));
         } catch (OrtException e) {
+            log.error("Failed to create in-memory embedding tensors for '{}'.", imagePath, e);
             throw new RuntimeException(e);
         }
 
@@ -44,18 +47,21 @@ public class Embeddings {
         try {
             Files.createDirectories(Path.of(imageEmbedPath).getParent());
         } catch (IOException e) {
+            log.error("Failed to create embeddings directory for '{}'.", imageEmbedPath, e);
             throw new RuntimeException(e);
         }
 
         try (FileOutputStream fileOutputStream = new FileOutputStream(imageEmbedPath)) {
             fileOutputStream.write(imageEmbeddings.getByteBuffer().array());
         } catch (IOException e) {
+            log.error("Failed to write image embeddings to '{}'.", imageEmbedPath, e);
             throw new RuntimeException(e);
         }
 
         try (FileOutputStream fileOutputStream = new FileOutputStream(imageEmbedPath, true)) {
             fileOutputStream.write(intermEmbeddings.getByteBuffer().array());
         } catch (IOException e) {
+            log.error("Failed to append intermediate embeddings to '{}'.", imageEmbedPath, e);
             throw new RuntimeException(e);
         }
     }
@@ -87,6 +93,7 @@ public class Embeddings {
             return Optional.of(pair);
 
         } catch (IOException | OrtException e) {
+            log.error("Failed to retrieve cached embeddings from '{}'.", filePath, e);
             throw new RuntimeException(e);
         }
     }

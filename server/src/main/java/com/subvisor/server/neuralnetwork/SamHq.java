@@ -29,8 +29,6 @@ import lombok.extern.slf4j.Slf4j;
 import static org.opencv.core.CvType.CV_32F;
 import static org.opencv.core.CvType.CV_8UC1;
 
-// todo: log errors here
-
 @Slf4j
 public class SamHq {
     final private OrtEnvironment env;
@@ -53,6 +51,7 @@ public class SamHq {
                 loadedDecoder = env.createSession(decoderStream.readAllBytes(), new OrtSession.SessionOptions());
             }
         } catch (IOException | OrtException e) {
+            log.error("Failed to load HQ-SAM ONNX models.", e);
             throw new RuntimeException(e);
         }
 
@@ -69,6 +68,10 @@ public class SamHq {
             throw new IllegalStateException("HQ-SAM ONNX models (/models/encoder.onnx and /models/decoder.onnx) are not loaded.");
         }
         Mat imageMat = Imgcodecs.imread(imagePath);
+        if (imageMat.empty()) {
+            log.error("Failed to read image at path '{}'.", imagePath);
+            throw new IllegalArgumentException("Failed to read image: " + imagePath);
+        }
 //        Mat maskMat = maskPrompt.isEmpty() ? null : fillMask(maskPrompt, imageMat.size());
 //        disbling it because it looks buggy
 //        todo: fix
@@ -153,6 +156,7 @@ public class SamHq {
             return stringArray.toString();
 
         } catch (OrtException e) {
+            log.error("ONNX inference failed for image '{}'.", imagePath, e);
             throw new RuntimeException(e);
         }
 
@@ -166,6 +170,7 @@ public class SamHq {
             }
             decoderSession = env.createSession(decoder, new OrtSession.SessionOptions());
         } catch (IOException | OrtException e) {
+            log.error("Failed to update ONNX decoder session.", e);
             throw new RuntimeException(e);
         }
     }
