@@ -91,8 +91,21 @@
                     class="btn btn-icon"
                     id="points-manager-button"
                     title="Gerenciar número de bolinhas (pontos)"
+                    aria-label="Gerenciar número de bolinhas"
                 >
                     <i class="bi bi-bounding-box-circles"></i>
+                </button>
+
+                <button
+                    type="button"
+                    class="btn btn-finish"
+                    id="finish-polygon-button"
+                    title="Crie ou selecione um polígono (mín. 3 bolinhas) para finalizar"
+                    aria-label="Finalizar polígono atual"
+                    disabled
+                >
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                    <span>Finalizar</span>
                 </button>
             </section>
             <section style="justify-content: end">
@@ -131,8 +144,14 @@
             <p>
                 Na barra superior, clique no botão com o ícone
                 <u><i class="bi bi-arrows-move"></i></u>. Clique em um polígono
-                existente para selecioná-lo e editá-lo, ou clique em qualquer
-                outro lugar da tela para começar a criar um novo polígono.
+                existente (ou no painel lateral) para selecioná-lo e editá-lo,
+                ou clique na imagem para começar um novo polígono.
+            </p>
+            <p>
+                Com um polígono selecionado, clicar <u>dentro ou fora</u> dele
+                adiciona um novo vértice na aresta mais próxima. Para finalizar
+                a edição, clique em <u>Finalizar</u> na barra superior, dê
+                <u>duplo clique</u> no canvas ou aperte <u>ESC</u>.
             </p>
 
             <b
@@ -177,8 +196,14 @@
             <b>Selectionar múltiplos pontos:</b>
             <p><u>CTRL + Clique</u> ou <u>SHIFT + Clique</u></p>
 
-            <b>Desselecionar:</b>
-            <p>Aperte <u>ESC</u></p>
+            <b>Desfazer / Refazer:</b>
+            <p><u>CTRL + Z</u> para desfazer e <u>CTRL + Y</u> para refazer.</p>
+
+            <b>Finalizar polígono / Desselecionar / Fechar modal:</b>
+            <p>
+                Aperte <u>ESC</u>, dê <u>duplo clique</u> no canvas ou clique em
+                <u>Finalizar</u>.
+            </p>
 
             <b>Remover pontos:</b>
             <p>
@@ -766,6 +791,17 @@
                     <span class="item" title="Foto atual (posição / total · nome)">
                         <i class="bi bi-image"></i>
                         <span id="current-image">0/0 · -</span>
+                    </span>
+                </section>
+                <section class="group center">
+                    <span
+                        id="context-hint"
+                        class="item context-hint"
+                        role="status"
+                        aria-live="polite"
+                        title="Dica contextual da ferramenta atual"
+                    >
+                        Abra arquivos ou arraste imagens para começar
                     </span>
                 </section>
                 <section class="group right">

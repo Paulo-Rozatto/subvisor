@@ -7,8 +7,8 @@ import {
     event2canvas,
     getActiveModal,
 } from "./utils.js";
+import { emitStateChange, onStateChange } from "./events.js";
 import { saveAllImages, saveImage } from "./autosave.js";
-import { emitStateChange } from "./events.js";
 import { findPolygonAtPoint } from "./polygon-utils.js";
 import { onPermissionGranted } from "./storage.js";
 import { setCurrentClass } from "./handlers/classes-handler.js";
@@ -18,7 +18,12 @@ import { showToast } from "./toast.js";
 export const IMAGE_LIST = [];
 const coordX = document.querySelector("#coord-x");
 const coordY = document.querySelector("#coord-y");
+const finishPolygonBtn = document.querySelector("#finish-polygon-button");
+const contextHintEl = document.querySelector("#context-hint");
 const cursorCanvasPt = { x: 0, y: 0 };
+const DOUBLE_CLICK_MS = 350;
+const DOUBLE_CLICK_DIST_PX = 8;
+let lastCanvasClick = { time: 0, x: -9999, y: -9999 };
 
 export const focus = {
     _image: null,
@@ -292,6 +297,116 @@ export function setAllPolygonsVisibility(hidden) {
     emitStateChange("polygon-visibility");
 }
 
+export function finishPolygon({ allowDiscardDraft = true } = {}) {
+    if (!focus.image) {
+        return false;
+    }
+
+    if (!tools.isEditMode()) {
+        focus.point = null;
+        focus.polygon = null;
+        tools.active.reset();
+        renderer.render();
+        return true;
+    }
+
+    const poly = focus.polygon;
+    if (!poly) {
+        return false;
+    }
+
+    const count = poly.points?.length || 0;
+    if (count < 3) {
+        if (!allowDiscardDraft) {
+            showToast(
+                `Adicione pelo menos 3 bolinhas para finalizar (${count}/3). Use Esc para descartar.`,
+                "warning"
+            );
+            return false;
+        }
+
+        const idx = focus.image.annotations.indexOf(poly);
+        if (idx > -1) {
+            hist.push(focus.image, poly);
+            focus.image.annotations.splice(idx, 1);
+            focus.image.saved = false;
+        }
+        focus.point = null;
+        focus.polygon = null;
+        hover.point = null;
+        hover.polygon = null;
+        tools.active.reset();
+        renderer.render();
+        emitStateChange("polygon-discard");
+        showToast("Rascunho descartado (mínimo de 3 bolinhas).", "warning");
+        return true;
+    }
+
+    const className = poly.class?.name || "default";
+    focus.point = null;
+    focus.polygon = null;
+    hover.point = null;
+    tools.active.reset();
+    renderer.render();
+    emitStateChange("polygon-finish");
+    showToast(
+        `Polígono "${className}" finalizado (${count} bolinhas).`,
+        "success",
+        2200
+    );
+    return true;
+}
+
+function updateFinishAndHintUI() {
+    const toolName = tools.getActiveToolName();
+    const hasImage = Boolean(focus.image);
+    const poly = focus.polygon;
+    const count = poly?.points?.length || 0;
+    const canFinish =
+        hasImage && tools.isEditMode() && Boolean(poly) && count >= 3;
+
+    if (finishPolygonBtn) {
+        finishPolygonBtn.disabled = !canFinish;
+        if (!hasImage) {
+            finishPolygonBtn.title = "Abra uma imagem para criar polígonos";
+        } else if (!tools.isEditMode()) {
+            finishPolygonBtn.title = "Disponível no modo de edição manual";
+        } else if (!poly) {
+            finishPolygonBtn.title =
+                "Crie ou selecione um polígono (mín. 3 bolinhas) para finalizar";
+        } else if (count < 3) {
+            finishPolygonBtn.title = `Adicione pelo menos 3 bolinhas para finalizar (${count}/3)`;
+        } else {
+            finishPolygonBtn.title =
+                "Finalizar polígono atual (Esc ou duplo clique no canvas)";
+        }
+    }
+
+    if (!contextHintEl) {
+        return;
+    }
+
+    if (!hasImage) {
+        contextHintEl.textContent =
+            "Abra arquivos ou arraste imagens para começar";
+    } else if (toolName === "predict-points") {
+        contextHintEl.textContent =
+            "Clique = objeto · Ctrl+Clique = fundo · Enter prevê · Esc limpa";
+    } else if (toolName === "predict-box") {
+        contextHintEl.textContent =
+            "Clique e arraste a caixa · Enter prevê · Esc limpa";
+    } else if (!poly) {
+        contextHintEl.textContent =
+            "Clique na imagem para criar um polígono · Clique em um polígono para selecioná-lo";
+    } else if (count < 3) {
+        contextHintEl.textContent = `Clique para adicionar bolinhas (${count}/3 mínimo) · Esc cancela rascunho`;
+    } else {
+        contextHintEl.textContent =
+            "Esc / duplo clique para finalizar · Clicar dentro do polígono selecionado adiciona um vértice";
+    }
+    contextHintEl.title = contextHintEl.textContent;
+}
+
 function syncFocusAfterHistory() {
     focus.point = null;
     hover.point = null;
@@ -382,6 +497,16 @@ function onClick(e) {
         return;
     }
 
+    const now = performance.now();
+    const clickDist = Math.hypot(
+        e.offsetX - lastCanvasClick.x,
+        e.offsetY - lastCanvasClick.y
+    );
+    const isRapidRepeatClick =
+        now - lastCanvasClick.time < DOUBLE_CLICK_MS &&
+        clickDist < DOUBLE_CLICK_DIST_PX;
+    lastCanvasClick = { time: now, x: e.offsetX, y: e.offsetY };
+
     if (focus.point !== null && hover.point !== null) {
         if (e.ctrlKey) {
             focus.addMultiFocus(hover.point);
@@ -396,11 +521,30 @@ function onClick(e) {
         }
     }
 
+    if (hover.point === null && focus.image) {
+        event2canvas(e, cursorCanvasPt);
+        const hitPoly = findPolygonAtPoint(
+            focus.image.annotations,
+            cursorCanvasPt
+        );
+        if (hitPoly && hitPoly !== hover.polygon) {
+            hover.polygon = hitPoly;
+        }
+    }
+
     if (hover.polygon !== null && hover.polygon !== focus.polygon) {
         focus.polygon = hover.polygon;
         setCurrentClass(focus.polygon.class.name);
         tools.active.onFocus(focus.polygon);
     } else if (hover.point === null) {
+        // evita duplicar vertice no 2o clique de um duplo clique sobre o mesmo ponto
+        if (
+            isRapidRepeatClick &&
+            tools.isEditMode() &&
+            focus.polygon !== null
+        ) {
+            return;
+        }
         tools.active.onClick(e, focus.polygon);
     } else {
         focus.point = hover.point;
@@ -408,6 +552,14 @@ function onClick(e) {
     }
     renderer.render();
     return;
+}
+
+function onDoubleClick(e) {
+    if (!focus.image || !tools.isEditMode() || !focus.polygon) {
+        return;
+    }
+    e.preventDefault();
+    finishPolygon({ allowDiscardDraft: false });
 }
 
 function onWheel(e) {
@@ -501,10 +653,7 @@ function onKeyDown(e) {
         }
 
         case "escape": {
-            focus.point = null;
-            focus.polygon = null;
-            tools.active.reset();
-            renderer.render();
+            finishPolygon({ allowDiscardDraft: true });
             break;
         }
 
@@ -534,8 +683,17 @@ function onBeforeUnload(e) {
 renderer.canvas.addEventListener("pointermove", onMouseMove);
 renderer.canvas.addEventListener("wheel", onWheel);
 renderer.canvas.addEventListener("pointerdown", onClick);
+renderer.canvas.addEventListener("dblclick", onDoubleClick);
 renderer.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("keydown", onKeyDown);
+
+finishPolygonBtn?.addEventListener("click", () => {
+    finishPolygon({ allowDiscardDraft: false });
+    renderer.focusCanvas();
+});
+
+onStateChange(updateFinishAndHintUI);
+updateFinishAndHintUI();
 
 addEventListener("beforeunload", onBeforeUnload);
 addEventListener("resize", renderer.reset);
