@@ -15,9 +15,9 @@
                 <button
                     class="btn"
                     id="add-class-button"
-                    title="Adicionar classe"
+                    title="Gerenciar classes"
                 >
-                    <i class="bi bi-bookmark-plus"></i>
+                    <i class="bi bi-bookmarks"></i>
                 </button>
 
                 <div>
@@ -40,6 +40,15 @@
                             />
                         </section>
                         <ul id="classes-options"></ul>
+                        <div class="custom-select-footer">
+                            <button
+                                type="button"
+                                class="btn"
+                                id="open-manage-classes-from-select"
+                            >
+                                <i class="bi bi-sliders"></i> Gerenciar classes
+                            </button>
+                        </div>
                     </article>
                 </div>
             </section>
@@ -77,6 +86,14 @@
                         </button>
                     </div>
                 </div>
+
+                <button
+                    class="btn btn-icon"
+                    id="points-manager-button"
+                    title="Gerenciar número de bolinhas (pontos)"
+                >
+                    <i class="bi bi-bounding-box-circles"></i>
+                </button>
             </section>
             <section style="justify-content: end">
                 <button class="btn" id="theme-button" title="Trocar tema">
@@ -92,11 +109,18 @@
                 >
                     <i class="bi bi-gear-fill"></i>
                 </button>
+                <button
+                    class="btn btn-shutdown"
+                    id="shutdown-button"
+                    title="Encerrar servidor Subvisor"
+                >
+                    <i class="bi bi-power"></i>
+                </button>
             </section>
         </header>
 
         <article class="drop-zone hide">
-            <h3>Solte a pasta aqui...</h3>
+            <h3>Solte imagem(ns) ou pasta aqui...</h3>
             <h5>(clique para fechar)</h5>
         </article>
 
@@ -222,6 +246,22 @@
                     </section>
                 </section>
 
+                <section class="slider">
+                    <label for="export-dir">Pasta de exportação</label>
+                    <input
+                        type="text"
+                        class="input"
+                        id="export-dir"
+                        placeholder="ex.: /home/usuario/anotacoes (vazio = Downloads do navegador)"
+                    />
+                    <section class="tip">
+                        <small
+                            >Pasta do computador onde o servidor está rodando.
+                            Aceita ~ para a pasta do usuário.</small
+                        >
+                    </section>
+                </section>
+
                 <datalist id="one-ten-values">
                     <option value="1"></option>
                     <option value="2"></option>
@@ -252,65 +292,391 @@
         </article>
 
         <article class="modal hide" id="datasets-modal">
-            <h2>Datasets</h2>
-            <small id="current-path"></small>
+            <div class="modal-header-row">
+                <h2>Arquivos</h2>
+                <button
+                    type="button"
+                    class="btn modal-close-btn"
+                    id="close-datasets-modal"
+                    title="Fechar"
+                >
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div class="upload-drop-area" id="modal-upload-zone">
+                <i class="bi bi-cloud-arrow-up"></i>
+                <p>
+                    <strong>Arraste uma imagem, várias imagens ou uma pasta aqui</strong>
+                </p>
+                <small>ou clique aqui para escolher do computador (.jpg, .jpeg, .png, .webp, .xml)</small>
+                <div class="upload-actions">
+                    <button type="button" class="btn" id="open-local-files">
+                        <i class="bi bi-file-earmark-image"></i> Abrir arquivo(s)
+                    </button>
+                    <button type="button" class="btn" id="open-local-folder">
+                        <i class="bi bi-folder2-open"></i> Abrir pasta local
+                    </button>
+                </div>
+                <input
+                    type="file"
+                    id="local-file-input"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,.xml,.json"
+                    class="hide"
+                />
+                <input
+                    type="file"
+                    id="local-folder-input"
+                    webkitdirectory
+                    multiple
+                    class="hide"
+                />
+            </div>
+
+            <div class="server-datasets-header">
+                <span>Datasets do servidor (<code>~/subvisor/datasets</code>):</span>
+                <small id="current-path">/</small>
+            </div>
             <ul id="datasets-list"></ul>
-            <div style="display: flex; gap: 10px;">
-                <button class="btn" id="datasets-pick">Selecionar</button>
-                <button class="btn" id="open-folder">
-                    <i class="bi bi-folder-symlink"></i> Abrir localmente
+            <div class="datasets-modal-footer">
+                <button type="button" class="btn" id="datasets-pick">
+                    Selecionar pasta
+                </button>
+                <button
+                    type="button"
+                    class="btn"
+                    id="open-folder"
+                    title="Abrir ~/subvisor/datasets no gerenciador de arquivos do sistema"
+                >
+                    <i class="bi bi-folder-symlink"></i> Abrir pasta do servidor
                 </button>
             </div>
         </article>
 
         <article class="modal hide" id="new-class-modal">
-            <h2>Adicionar Classe</h2>
-            <form class="form class-form">
-                <span>
-                    <label for="input-class-name">Nome da classe</label>
-                    <input
-                        type="text"
-                        class="input"
-                        id="input-class-name"
-                        placeholder="ex.: foo"
-                        required
-                    />
-                </span>
+            <div class="modal-header-row">
+                <h2>Gerenciar Classes</h2>
+                <button
+                    type="button"
+                    class="btn modal-close-btn"
+                    id="close-classes-modal"
+                    title="Fechar"
+                >
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
 
-                <span>
-                    <label for="input-point-limit">Limite de pontos</label>
-                    <input
-                        type="number"
-                        class="input"
-                        id="input-point-limit"
-                        placeholder="opicional, ex.: 5"
-                    />
-                </span>
+            <div class="manage-classes-layout">
+                <ul class="classes-manage-list" id="classes-manage-list"></ul>
 
-                <div class="inline" style="justify-content: center">
-                    <span class="inline">
-                        <label for="input-class-color">Cor:</label>
-                        <input
-                            type="color"
-                            value="#FF00FF"
-                            class="color-input"
-                            id="input-class-color"
-                            placeholder="ex.: #ff0 ou #ffff00"
-                            required
-                        /> </span
-                    >&VerticalSeparator;
-                    <span class="inline">
-                        <label for="input-class-color">Enumerar:</label>
-                        <input
-                            type="checkbox"
-                            id="check-enumerate"
-                            class="check"
-                        />
-                    </span>
+                <div class="class-editor-box">
+                    <h3 id="class-form-title">Nova classe</h3>
+                    <form class="form class-form" id="class-manage-form">
+                        <span>
+                            <label for="input-class-name">Nome da classe</label>
+                            <input
+                                type="text"
+                                class="input"
+                                id="input-class-name"
+                                placeholder="ex.: folha"
+                                required
+                            />
+                        </span>
+
+                        <span>
+                            <label for="input-point-limit"
+                                >Limite de bolinhas (pontos)</label
+                            >
+                            <input
+                                type="number"
+                                min="3"
+                                class="input"
+                                id="input-point-limit"
+                                placeholder="opcional, ex.: 16 (mínimo 3)"
+                            />
+                        </span>
+
+                        <div class="inline" style="justify-content: center">
+                            <span class="inline">
+                                <label for="input-class-color">Cor:</label>
+                                <input
+                                    type="color"
+                                    value="#FF00FF"
+                                    class="color-input"
+                                    id="input-class-color"
+                                    placeholder="ex.: #ff0 ou #ffff00"
+                                    required
+                                /> </span
+                            >&VerticalSeparator;
+                            <span class="inline">
+                                <label for="check-enumerate">Enumerar:</label>
+                                <input
+                                    type="checkbox"
+                                    id="check-enumerate"
+                                    class="check"
+                                />
+                            </span>
+                        </div>
+                        <div class="form-actions">
+                            <button
+                                type="button"
+                                class="btn hide"
+                                id="cancel-edit-class"
+                            >
+                                Cancelar edição
+                            </button>
+                            <button class="btn" id="save-new-class">
+                                Adicionar classe
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <button class="btn" id="save-new-class">Salvar</button>
-            </form>
+            </div>
         </article>
+
+        <article class="modal hide" id="points-manager-modal">
+            <div class="modal-header-row">
+                <h2>Gerenciar Número de Bolinhas</h2>
+                <button
+                    type="button"
+                    class="btn modal-close-btn"
+                    id="close-points-modal"
+                    title="Fechar"
+                >
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div class="points-manager-body">
+                <div class="points-status-card" id="points-status-card">
+                    <span id="points-status-text"
+                        >Nenhum polígono selecionado.</span
+                    >
+                    <span id="points-limit-badge"></span>
+                </div>
+
+                <section class="points-section" id="points-resample-section">
+                    <h3>Ajustar quantidade exata de bolinhas</h3>
+                    <small
+                        >Redistribui uniformemente os vértices ao longo do
+                        contorno do polígono selecionado (suporta Ctrl+Z para
+                        desfazer).</small
+                    >
+                    <div class="points-count-row">
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-dec-5"
+                            title="Diminuir 5"
+                        >
+                            -5
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-dec-1"
+                            title="Diminuir 1"
+                        >
+                            -1
+                        </button>
+                        <input
+                            type="number"
+                            id="points-target-input"
+                            min="3"
+                            max="500"
+                            value="16"
+                        />
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-inc-1"
+                            title="Aumentar 1"
+                        >
+                            +1
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-inc-5"
+                            title="Aumentar 5"
+                        >
+                            +5
+                        </button>
+                        <input
+                            type="range"
+                            id="points-target-range"
+                            min="3"
+                            max="120"
+                            value="16"
+                        />
+                    </div>
+                    <div class="points-presets">
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="4"
+                        >
+                            4
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="8"
+                        >
+                            8
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="12"
+                        >
+                            12
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="16"
+                        >
+                            16
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="24"
+                        >
+                            24
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="32"
+                        >
+                            32
+                        </button>
+                        <button
+                            type="button"
+                            class="btn points-preset-btn"
+                            data-count="64"
+                        >
+                            64
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-half-btn"
+                            title="Reduzir pela metade"
+                        >
+                            ÷2
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            id="points-double-btn"
+                            title="Dobrar quantidade"
+                        >
+                            ×2
+                        </button>
+                    </div>
+                    <span
+                        class="points-warning hide"
+                        id="points-limit-warning"
+                    ></span>
+                    <div style="display: flex; justify-content: flex-end">
+                        <button
+                            type="button"
+                            class="btn"
+                            id="apply-points-count"
+                        >
+                            Aplicar quantidade
+                        </button>
+                    </div>
+                </section>
+
+                <section class="points-section" id="points-simplify-section">
+                    <h3>Simplificar contorno (preservando cantos)</h3>
+                    <small
+                        >Remove bolinhas redundantes em segmentos quase retos
+                        (Douglas-Peucker). Tolerância atual:
+                        <b id="simplify-epsilon-value">2.0 px</b> → resultado
+                        previsto:
+                        <b id="simplify-preview-count">-</b> bolinhas.</small
+                    >
+                    <div class="points-count-row">
+                        <input
+                            type="range"
+                            id="simplify-epsilon-range"
+                            min="0.5"
+                            max="25"
+                            step="0.5"
+                            value="2"
+                        />
+                        <button
+                            type="button"
+                            class="btn"
+                            id="apply-simplify-points"
+                        >
+                            Simplificar
+                        </button>
+                    </div>
+                </section>
+
+                <section class="points-section">
+                    <h3>Limite padrão de bolinhas</h3>
+                    <small
+                        >Define o limite máximo ao clicar para adicionar novas
+                        bolinhas (vazio = sem limite). O limite da classe tem
+                        prioridade sobre o limite global.</small
+                    >
+                    <div class="points-count-row">
+                        <label for="points-class-limit-input"
+                            >Classe atual (<span id="points-current-class-name"
+                                >default</span
+                            >):</label
+                        >
+                        <input
+                            type="number"
+                            id="points-class-limit-input"
+                            min="3"
+                            placeholder="sem limite"
+                        />
+                        <button
+                            type="button"
+                            class="btn"
+                            id="save-class-limit-btn"
+                        >
+                            Salvar na classe
+                        </button>
+                    </div>
+                    <div class="points-count-row">
+                        <label for="points-global-limit-input"
+                            >Limite global padrão:</label
+                        >
+                        <input
+                            type="number"
+                            id="points-global-limit-input"
+                            min="3"
+                            placeholder="sem limite"
+                        />
+                        <button
+                            type="button"
+                            class="btn"
+                            id="save-global-limit-btn"
+                        >
+                            Salvar global
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </article>
+
+        <div class="shutdown-overlay hide" id="shutdown-overlay">
+            <h2>Subvisor encerrado</h2>
+            <p>
+                O servidor foi encerrado com segurança. Você já pode fechar esta
+                aba do navegador.
+            </p>
+        </div>
 
         <main>
             <article class="display">
@@ -327,6 +693,10 @@
                     <span class="item text-highlight" title="Pasta atual">
                         <i class="bi bi-house"></i>
                         <span id="title">000</span>
+                    </span>
+                    <span class="item" title="Foto atual (posição / total · nome)">
+                        <i class="bi bi-image"></i>
+                        <span id="current-image">0/0 · -</span>
                     </span>
                 </section>
                 <section class="group right">
@@ -350,8 +720,9 @@
                         <span id="coord-x">000</span> - <span id="coord-y">000</span>
                     </span>
                     <span
+                        id="obj-length-button"
                         class="item"
-                        title="Quantidade de pontos do objeto selecionado"
+                        title="Quantidade de bolinhas (pontos) do objeto selecionado. Clique para gerenciar"
                     >
                         <i class="bi bi-bounding-box-circles"></i>
                         <span id="obj-length">000</span>

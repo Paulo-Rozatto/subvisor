@@ -11,6 +11,7 @@ import { focusCanvas, render, window2canvas } from "./renderer";
 import { annotateLeaf } from "./api-consumer";
 import { ClassesHandler as classes } from "./handlers/classes-handler";
 import { setUiPolyLength } from "./handlers/infos-handler.js";
+import { SettingsHandler as settings } from "./handlers/settings-handler";
 
 let focus, hover, currentMode;
 
@@ -182,9 +183,12 @@ const Edit = {
     },
 
     rotate(isLeft) {
-        if (this._poly == null) {
+        if (!this._poly) {
             return;
         }
+
+        hist.push(focus.image, this._poly);
+        focus.image.saved = false;
 
         if (isLeft) {
             const point = this._poly.points.pop()
@@ -240,7 +244,8 @@ const Edit = {
             return;
         }
 
-        if (poly.class.limit && poly.points.length >= poly.class.limit) {
+        const effectiveLimit = poly.class.limit || settings.defaultPointLimit;
+        if (effectiveLimit && poly.points.length >= effectiveLimit) {
             return;
         }
 

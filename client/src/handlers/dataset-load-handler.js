@@ -1,27 +1,31 @@
 import * as API from "../api-consumer.js";
 import * as defaultParser from "../parsers/default.js";
 
-import { EXTENSION_REGEX, modalToggle } from "../utils.js";
+import { EXTENSION_REGEX, closeActiveModal, modalToggle } from "../utils.js";
 import { IMAGE_LIST, setImage } from "../app.js";
+import { getStore, useServerStore } from "../storage.js";
+import { resetTimer, setCurrentImage } from "./infos-handler.js";
 import { ClassesHandler } from "./classes-handler.js";
-import { resetTimer } from "./infos-handler.js";
+import { trackImage } from "../autosave.js";
+
+const IMAGE_FILE_REGEX = /\.(jpe?g|png|webp)$/i;
 
 const datasetsButton = document.querySelector("#datasets-list-button");
 const datasetsModal = document.querySelector("#datasets-modal");
+const closeDatasetsModalBtn = document.querySelector("#close-datasets-modal");
 const datasetsList = document.querySelector("#datasets-list");
 const datasetsPick = document.querySelector("#datasets-pick");
 const openFolder = document.querySelector("#open-folder");
 const imageList = document.querySelector(".image-list");
 const currentPathEl = document.querySelector("#current-path");
 
-export let openPath = "";
 let currentPath = "/";
 export let selected;
 
 export const select = (el) => (selected = el);
 
 function getParent(path) {
-    if (path != "/") {
+    if (path !== "/") {
         path = path.split("/");
         path.splice(-2, 1);
         path = path.join("/");
@@ -34,6 +38,10 @@ function getParent(path) {
 async function loadBackendImage(path, imageName, element) {
     let image = IMAGE_LIST.find((img) => img.name === imageName);
 
+    // capturados antes dos awaits: o usuario pode trocar de dataset durante o carregamento
+    const store = getStore();
+    const dirName = document.querySelector("#title").innerText;
+
     if (!image) {
         if (!(path || imageName)) {
             console.error(`ERRO: faltando caminho o nome da imagem`, {
@@ -43,7 +51,6 @@ async function loadBackendImage(path, imageName, element) {
             return;
         }
 
-        const name = imageName.replace(EXTENSION_REGEX, "");
         image = await defaultParser.fetchParse(path, imageName);
 
         if (!image) {
@@ -51,19 +58,7 @@ async function loadBackendImage(path, imageName, element) {
             return;
         }
 
-        image = {
-            ...image,
-            _saved: true,
-            get saved() {
-                return this._saved;
-            },
-            set saved(value) {
-                this._saved = value;
-                if (element) {
-                    element.innerText = value ? name : "*" + name;
-                }
-            },
-        };
+        image = trackImage(image, { store, dirName, element });
 
         IMAGE_LIST.push(image);
     }
@@ -71,16 +66,90 @@ async function loadBackendImage(path, imageName, element) {
     setImage(imageName, image);
 }
 
+async function pickDataset(preferredImageName = null) {
+    const path = currentPath || "/";
+    let datasetInfo;
+
+    try {
+        datasetInfo = await API.fetchDatasetInfo(path);
+    } catch (e) {
+        console.error("ERRO: falha ao carregar dataset", e);
+        alert("Não foi possível carregar os arquivos desta pasta.");
+        return;
+    }
+
+    const imageNames = datasetInfo?.imageList || [];
+    if (imageNames.length === 0) {
+        alert(
+            "Nenhuma imagem (.jpg, .jpeg, .png, .webp) encontrada nesta pasta. " +
+                'Use "Abrir arquivo(s)", "Abrir pasta local" ou arraste arquivos para cá.'
+        );
+        return;
+    }
+
+    let configs = {};
+    if (datasetInfo.configString) {
+        configs = JSON.parse(datasetInfo.configString);
+    }
+    const classes = configs.classes || [];
+
+    // define onde anotacoes e classes serao gravadas a partir de agora
+    useServerStore(path);
+
+    ClassesHandler.setClasses(classes);
+    ClassesHandler.current = "";
+
+    const dirName =
+        path
+            .split("/")
+            .filter((part) => part.length > 0)
+            .pop() || "datasets";
+    document.querySelector("#title").innerText = dirName;
+
+    IMAGE_LIST.length = 0;
+
+    const fragment = new DocumentFragment();
+    for (const [index, imageName] of imageNames.entries()) {
+        const button = document.createElement("button");
+        button.classList.add("btn");
+        button.tabIndex = -1;
+        button.innerText = imageName.replace(EXTENSION_REGEX, "");
+
+        button.onclick = () => {
+            setCurrentImage(index + 1, imageNames.length, imageName);
+            loadBackendImage(path, imageName, button);
+            selected.classList.remove("selected");
+            selected.classList.add("checked");
+            button.classList.add("selected");
+            selected = button;
+        };
+
+        fragment.appendChild(button);
+    }
+
+    const targetIdx = preferredImageName
+        ? Math.max(0, imageNames.indexOf(preferredImageName))
+        : 0;
+
+    selected = fragment.children[targetIdx];
+    selected.classList.add("selected");
+
+    setCurrentImage(targetIdx + 1, imageNames.length, imageNames[targetIdx]);
+    loadBackendImage(path, imageNames[targetIdx], fragment.children[targetIdx]);
+    closeActiveModal();
+    resetTimer();
+
+    imageList.innerHTML = "";
+    imageList.append(fragment);
+}
+
 async function enterDir(event) {
     const path = event.target.getAttribute("path") || event.target.innerText;
 
-
-
     let parentPath;
-    if (event.target.innerText == "..") {
-        currentPath = path
-        parentPath = getParent(path)
-
+    if (event.target.innerText === "..") {
+        currentPath = path;
+        parentPath = getParent(path);
     } else {
         parentPath = currentPath;
         currentPath += path + "/";
@@ -101,12 +170,12 @@ async function enterDir(event) {
 
 function appendToDirList(dirsInfo, parent) {
     const fragment = new DocumentFragment();
-    const { directories, files } = dirsInfo
+    const { directories = [], files = [] } = dirsInfo || {};
 
     if (parent) {
         const element = document.createElement("li");
         element.innerText = "..";
-        element.classList.add("dir")
+        element.classList.add("dir");
         element.setAttribute("path", parent);
         element.onclick = enterDir;
         fragment.append(element);
@@ -115,7 +184,7 @@ function appendToDirList(dirsInfo, parent) {
     directories.forEach((dir) => {
         const element = document.createElement("li");
         element.innerText = dir;
-        element.classList.add("dir")
+        element.classList.add("dir");
         element.onclick = enterDir;
         fragment.append(element);
     });
@@ -123,80 +192,50 @@ function appendToDirList(dirsInfo, parent) {
     files.forEach((file) => {
         const element = document.createElement("li");
         element.innerText = file;
+        if (IMAGE_FILE_REGEX.test(file)) {
+            element.classList.add("img-file");
+            element.title = "Clique para abrir esta imagem";
+            element.onclick = () => pickDataset(file);
+        }
         fragment.append(element);
     });
+
+    if (!parent && directories.length === 0 && files.length === 0) {
+        const emptyEl = document.createElement("li");
+        emptyEl.classList.add("empty-state");
+        emptyEl.innerText =
+            "Nenhuma pasta ou imagem em ~/subvisor/datasets. Use os botões acima ou arraste arquivos/pastas para abrir.";
+        fragment.append(emptyEl);
+    }
 
     datasetsList.append(fragment);
 }
 
 async function showDatasets() {
     datasetsList.innerHTML = "";
+    currentPathEl.innerText = currentPath || "/";
     modalToggle(datasetsModal);
 
-    if (!currentPath) {
-        const dirs = (await API.fetchDatasetList()) || [];
-        appendToDirList(dirs);
-        return;
+    try {
+        const dirs = currentPath
+            ? await API.fetchPath(currentPath)
+            : await API.fetchDatasetList();
+
+        if (!dirs) {
+            return;
+        }
+
+        const parentPath = getParent(currentPath);
+        datasetsList.innerHTML = "";
+        appendToDirList(dirs, parentPath);
+    } catch (e) {
+        console.error("ERRO: falha ao listar datasets do servidor", e);
+        const errEl = document.createElement("li");
+        errEl.classList.add("empty-state");
+        errEl.innerText =
+            "Não foi possível listar ~/subvisor/datasets. Você ainda pode abrir arquivos ou pastas locais acima.";
+        datasetsList.append(errEl);
     }
-
-    //todo: de-duplicate code
-    const dirs = await API.fetchPath(currentPath);
-
-    if (!dirs) {
-        return;
-    }
-
-    let parentPath = getParent(currentPath);
-    datasetsList.innerHTML = "";
-    appendToDirList(dirs, parentPath);
-}
-
-async function pickDataset() {
-    const path = currentPath || "";
-    const datasetInfo = await API.fetchDatasetInfo(path);
-
-    let configs = {};
-    if (datasetInfo.configString) {
-        configs = JSON.parse(datasetInfo.configString);
-    }
-    const classes = configs.classes || [];
-    const imageNames = datasetInfo.imageList;
-
-    ClassesHandler.setClasses(classes);
-    ClassesHandler.current = "";
-
-    const dirName = path.split("/").reverse()[1];
-    document.querySelector("#title").innerHTML = dirName;
-
-    IMAGE_LIST.length = 0;
-
-    const fragment = new DocumentFragment();
-    for (const imageName of imageNames) {
-        const button = document.createElement("button");
-        button.classList.add("btn");
-        button.tabIndex = -1;
-        button.innerText = imageName.replace(".jpg", "");
-
-        button.onclick = () => {
-            loadBackendImage(path, imageName, button);
-            selected.classList.remove("selected");
-            selected.classList.add("checked");
-            button.classList.add("selected");
-            selected = button;
-        };
-
-        fragment.appendChild(button);
-    }
-    selected = fragment.children[0];
-    selected.classList.add("selected");
-
-    openPath = path;
-    loadBackendImage(path, imageNames[0], fragment.childNodes[0]);
-    modalToggle(datasetsModal);
-    resetTimer();
-
-    imageList.innerHTML = "";
-    imageList.append(fragment);
 }
 
 function openLocalFolder() {
@@ -204,5 +243,6 @@ function openLocalFolder() {
 }
 
 datasetsButton.addEventListener("click", showDatasets);
-datasetsPick.addEventListener("click", pickDataset);
+closeDatasetsModalBtn?.addEventListener("click", closeActiveModal);
+datasetsPick.addEventListener("click", () => pickDataset());
 openFolder.addEventListener("click", openLocalFolder);

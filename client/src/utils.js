@@ -17,6 +17,12 @@ export function modalToggle(modal) {
     }
 }
 
+export function closeActiveModal() {
+    dropZone.classList.add("hide");
+    currentModal?.classList.add("hide");
+    currentModal = null;
+}
+
 dropZone.addEventListener("click", () => modalToggle(currentModal));
 
 export const MOUSE = {

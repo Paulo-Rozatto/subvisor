@@ -1,11 +1,11 @@
 import * as hist from "./history.js";
 import * as renderer from "./renderer.js";
 import * as tools from "./tools.js";
-import { EXTENSION_REGEX, MOUSE, event2canvas } from "./utils.js";
-import { saveXml } from "./api-consumer.js";
+import { MOUSE, event2canvas } from "./utils.js";
+import { saveAllImages, saveImage } from "./autosave.js";
+import { onPermissionGranted } from "./storage.js";
 import { setCurrentClass } from "./handlers/classes-handler.js";
 import { setUiPolyLength } from "./handlers/infos-handler.js";
-import { stringify } from "./parsers/default.js";
 
 export const IMAGE_LIST = [];
 const coordX = document.querySelector("#coord-x");
@@ -165,22 +165,14 @@ export function setImage(name, image) {
     renderer.setImage(image);
 }
 
-function saveAnnotation(dirName, image) {
-    if (image.filePath && !image.saved) {
-        const path = image.filePath.replace(/\/[\w|-]+\.\w+/, "");
-        const xmlName = image.name.replace(EXTENSION_REGEX, ".xml");
-        const xml = stringify(dirName, image.name, image.annotations);
-
-        saveXml(path, "annotations", xmlName, xml);
-        image.saved = true;
+function saveAnnotation(image) {
+    if (image) {
+        saveImage(image);
     }
 }
 
 function saveAllAnnotations() {
-    const dirName = document.querySelector("#title").innerText;
-    for (const image of IMAGE_LIST) {
-        saveAnnotation(dirName, image);
-    }
+    saveAllImages(IMAGE_LIST);
 }
 
 // EVENT HANDLERS
@@ -302,9 +294,7 @@ function onKeyDown(e) {
         switch (key) {
             case "s": {
                 e.preventDefault();
-
-                const dirName = document.querySelector("#title").innerText;
-                saveAnnotation(dirName, focus.image);
+                saveAnnotation(focus.image);
                 break;
             }
 
@@ -352,7 +342,7 @@ function onKeyDown(e) {
 
         case "arrowright":
         case "arrowleft": {
-            tools.active.rotate(key == "arrowleft");
+            tools.active.rotate(key === "arrowleft");
             break
         }
     }
@@ -376,5 +366,14 @@ renderer.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 addEventListener("beforeunload", onBeforeUnload);
 addEventListener("resize", renderer.reset);
+
+// grava o que estiver pendente ao esconder a aba/janela e quando o usuario
+// concede permissao de escrita depois de uma tentativa que falhou
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+        saveAllAnnotations();
+    }
+});
+onPermissionGranted(saveAllAnnotations);
 
 renderer.reset();
