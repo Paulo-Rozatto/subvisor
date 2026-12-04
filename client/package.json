@@ -1,11 +1,13 @@
 {
   "name": "subvisor",
   "version": "1.0.0",
+  "type": "module",
   "description": "simple dataset annotation tool",
   "scripts": {
     "start": "parcel index.html",
     "build-dev": "rm -rf dist && parcel build index.html --no-optimize --public-url ./",
     "build": "rm -rf dist && parcel build index.html --public-url ./",
+    "test": "node --test test/*.test.js",
     "pages": "push-dir --dir=dist --branch=gh-pages --cleanup --verbose",
     "deploy": "npm run build && npm run pages"
   },

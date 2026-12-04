@@ -29,6 +29,24 @@ export default [
         },
     },
     {
+        files: ["test/**/*.js"],
+        languageOptions: {
+            ecmaVersion: "latest",
+            sourceType: "module",
+            globals: {
+                ...globals.node,
+            },
+        },
+        rules: {
+            "no-duplicate-imports": ["error"],
+            curly: ["error"],
+            eqeqeq: ["error"],
+            "no-var": ["error"],
+            "prefer-const": ["warn"],
+            "sort-imports": ["error"],
+        },
+    },
+    {
         files: ["eslint.config.mjs"],
         languageOptions: {
             ecmaVersion: "latest",
