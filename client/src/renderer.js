@@ -47,6 +47,10 @@ function draw(timestamp) {
     for (let i = 0; i < l; i++) {
         poly = polygons[i];
 
+        if (poly.hidden) {
+            continue;
+        }
+
         const m = poly.points.length;
 
         if (!poly.unfilled && m > 0) {
@@ -74,6 +78,23 @@ function draw(timestamp) {
                 ctx.strokeStyle = poly.class.color;
                 ctx.stroke(poly.path);
             }
+        }
+
+        // PAINT EDGES OF THE POLYGON BEING EDITED (also with < 3 points)
+        if (poly.showPoints && !poly.unfilled && m > 1) {
+            ctx.beginPath();
+            origin2canvas(poly.points[0], auxPt);
+            ctx.moveTo(auxPt.x, auxPt.y);
+            for (let j = 1; j < m; j++) {
+                origin2canvas(poly.points[j], auxPt);
+                ctx.lineTo(auxPt.x, auxPt.y);
+            }
+            if (m > 2) {
+                ctx.closePath();
+            }
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = poly.class.color;
+            ctx.stroke();
         }
 
         // PAINT VERTICES IF ENABLED

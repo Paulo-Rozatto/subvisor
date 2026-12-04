@@ -1,14 +1,43 @@
+import org.springframework.boot.gradle.tasks.bundling.BootJar
+
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '3.1.3'
-	id 'io.spring.dependency-management' version '1.1.3'
+	id 'org.springframework.boot' version '3.5.16'
+	id 'io.spring.dependency-management' version '1.1.7'
 }
 
 group = 'com.subvisor'
 version = '0.0.1-SNAPSHOT'
 
+def appDisplayName = 'Subvisor'
+def appPackageVersion = '1.0.0'
+def clientDir = file('../client')
+def generatedFrontendDir = layout.buildDirectory.dir('generated/frontend')
+def jpackageInputDir = layout.buildDirectory.dir('jpackage-input')
+def jpackageOutputDir = layout.buildDirectory.dir('dist')
+def jpackageModules = [
+	'java.base',
+	'java.desktop',
+	'java.instrument',
+	'java.logging',
+	'java.management',
+	'java.naming',
+	'java.net.http',
+	'java.prefs',
+	'java.rmi',
+	'java.scripting',
+	'java.security.jgss',
+	'java.security.sasl',
+	'java.sql',
+	'java.xml',
+	'jdk.crypto.ec',
+	'jdk.unsupported',
+	'jdk.zipfs'
+].join(',')
+
 java {
-	sourceCompatibility = '17'
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
 }
 
 configurations {
@@ -24,9 +53,108 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	implementation 'commons-io:commons-io:2.13.0'
-	implementation group: 'com.microsoft.onnxruntime', name: 'onnxruntime', version: '1.17.3'
-	implementation 'org.openpnp:opencv:4.8.1-0'
-	compileOnly 'org.projectlombok:lombok:1.18.36'
-	annotationProcessor 'org.projectlombok:lombok:1.18.36'
+	implementation 'commons-io:commons-io:2.22.0'
+	implementation 'com.microsoft.onnxruntime:onnxruntime:1.32.0'
+	implementation 'org.openpnp:opencv:4.9.0-0'
+	compileOnly 'org.projectlombok:lombok:1.18.48'
+	annotationProcessor 'org.projectlombok:lombok:1.18.48'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.register('buildFrontend', Exec) {
+	group = 'packaging'
+	description = 'Compila o frontend (Parcel) em client/dist.'
+	workingDir = clientDir
+	def npmCmd = System.getProperty('os.name').toLowerCase().contains('win') ? ['cmd', '/c', 'npm', 'run', 'build'] : ['npm', 'run', 'build']
+	commandLine npmCmd
+}
+
+tasks.register('syncFrontend', Sync) {
+	group = 'packaging'
+	description = 'Prepara os arquivos estaticos do frontend para embutir no JAR standalone.'
+	dependsOn 'buildFrontend'
+	from(new File(clientDir, 'dist'))
+	from(new File(clientDir, 'img/markinho16.png'))
+	into(generatedFrontendDir)
+}
+
+tasks.register('standaloneBootJar', BootJar) {
+	group = 'packaging'
+	description = 'Gera um JAR executavel Spring Boot com o frontend embutido.'
+	dependsOn 'classes', 'syncFrontend'
+	archiveClassifier = 'standalone'
+	mainClass = 'com.subvisor.server.App'
+	targetJavaVersion = JavaVersion.VERSION_17
+	classpath = sourceSets.main.runtimeClasspath
+	from(tasks.named('syncFrontend')) {
+		into('BOOT-INF/classes/static')
+	}
+}
+
+tasks.register('stageJpackage', Sync) {
+	group = 'packaging'
+	description = 'Copia o JAR standalone para o diretorio de entrada do jpackage.'
+	from(tasks.named('standaloneBootJar').flatMap { it.archiveFile })
+	into(jpackageInputDir)
+}
+
+tasks.register('packageAppImage', Exec) {
+	group = 'packaging'
+	description = 'Gera a versao portatil sem terminal (app-image) em server/build/dist/Subvisor.'
+	dependsOn 'stageJpackage'
+	doFirst {
+		delete(jpackageOutputDir.get().dir(appDisplayName))
+		jpackageOutputDir.get().asFile.mkdirs()
+	}
+	commandLine(
+		'jpackage',
+		'--type', 'app-image',
+		'--name', appDisplayName,
+		'--app-version', appPackageVersion,
+		'--vendor', 'Subvisor',
+		'--description', 'Ferramenta de anotacao de imagens com predicao assistida por IA',
+		'--icon', file('packaging/subvisor.png').absolutePath,
+		'--input', jpackageInputDir.get().asFile.absolutePath,
+		'--main-jar', tasks.named('standaloneBootJar').get().archiveFileName.get(),
+		'--main-class', 'org.springframework.boot.loader.launch.JarLauncher',
+		'--dest', jpackageOutputDir.get().asFile.absolutePath,
+		'--add-modules', jpackageModules
+	)
+}
+
+tasks.register('packageDeb', Exec) {
+	group = 'packaging'
+	description = 'Gera o instalador Linux (.deb) com icone no menu de aplicativos em server/build/dist/.'
+	dependsOn 'stageJpackage'
+	doFirst {
+		fileTree(jpackageOutputDir.get().asFile) { include '*.deb' }.forEach { it.delete() }
+		jpackageOutputDir.get().asFile.mkdirs()
+	}
+	commandLine(
+		'jpackage',
+		'--type', 'deb',
+		'--name', appDisplayName,
+		'--app-version', appPackageVersion,
+		'--vendor', 'Subvisor',
+		'--description', 'Ferramenta de anotacao de imagens com predicao assistida por IA',
+		'--icon', file('packaging/subvisor.png').absolutePath,
+		'--input', jpackageInputDir.get().asFile.absolutePath,
+		'--main-jar', tasks.named('standaloneBootJar').get().archiveFileName.get(),
+		'--main-class', 'org.springframework.boot.loader.launch.JarLauncher',
+		'--dest', jpackageOutputDir.get().asFile.absolutePath,
+		'--linux-package-name', 'subvisor',
+		'--linux-shortcut',
+		'--linux-menu-group', 'Graphics;Development;',
+		'--linux-app-category', 'Graphics',
+		'--add-modules', jpackageModules
+	)
+}
+
+tasks.register('packageAll') {
+	group = 'packaging'
+	description = 'Gera o app-image portatil e o instalador .deb sem terminal.'
+	dependsOn 'packageAppImage', 'packageDeb'
 }

@@ -1,23 +1,64 @@
 import { canvas, getZoom, window2canvas } from "./renderer";
+import { findVertexAtPoint } from "./polygon-utils.js";
 
 const dropZone = document.querySelector(".drop-zone");
 
 const auxPt = { x: 0, y: 0 };
-let currentModal;
+let currentModal = null;
+let lastFocusedBeforeModal = null;
+
+export function getActiveModal() {
+    if (currentModal && !currentModal.classList.contains("hide")) {
+        return currentModal;
+    }
+    return null;
+}
 
 export function modalToggle(modal) {
+    if (
+        currentModal &&
+        currentModal !== modal &&
+        !currentModal.classList.contains("hide")
+    ) {
+        currentModal.classList.add("hide");
+    }
+
     currentModal = modal;
 
     if (dropZone.classList.contains("hide")) {
+        lastFocusedBeforeModal = document.activeElement;
         dropZone.classList.remove("hide");
         modal?.classList.remove("hide");
     } else {
         dropZone.classList.add("hide");
         modal?.classList.add("hide");
+        currentModal = null;
+        if (
+            lastFocusedBeforeModal &&
+            typeof lastFocusedBeforeModal.focus === "function" &&
+            document.contains(lastFocusedBeforeModal)
+        ) {
+            lastFocusedBeforeModal.focus();
+        }
+        lastFocusedBeforeModal = null;
     }
 }
 
-dropZone.addEventListener("click", () => modalToggle(currentModal));
+export function closeActiveModal() {
+    dropZone.classList.add("hide");
+    currentModal?.classList.add("hide");
+    currentModal = null;
+    if (
+        lastFocusedBeforeModal &&
+        typeof lastFocusedBeforeModal.focus === "function" &&
+        document.contains(lastFocusedBeforeModal)
+    ) {
+        lastFocusedBeforeModal.focus();
+    }
+    lastFocusedBeforeModal = null;
+}
+
+dropZone.addEventListener("click", () => closeActiveModal());
 
 export const MOUSE = {
     get left() {
@@ -199,25 +240,25 @@ export function event2canvas(e, dst) {
 }
 
 export function hoverPoints(e, polygon, hover) {
-    if (!polygon) {
-        return false;
+    if (!polygon || polygon.hidden) {
+        hover.point = null;
+        return -1;
     }
 
     const l = polygon.points.length;
-    let pt;
+    for (let i = 0; i < l; i++) {
+        polygon.points[i].hovered = false;
+    }
 
     event2canvas(e, auxPt);
 
-    for (let i = 0; i < l; i++) {
-        pt = polygon.points[i];
-        pt.hovered = false;
-        if (l1Distance(pt.x, pt.y, auxPt.x, auxPt.y) * getZoom() < 15) {
-            hover.point = pt;
-            hover.polygon = null;
-            canvas.style.cursor = "pointer";
-            polygon.dirty = true;
-            return i;
-        }
+    const hitIndex = findVertexAtPoint(polygon.points, auxPt, getZoom(), 15);
+    if (hitIndex !== -1) {
+        hover.point = polygon.points[hitIndex];
+        hover.polygon = null;
+        canvas.style.cursor = "pointer";
+        polygon.dirty = true;
+        return hitIndex;
     }
 
     hover.point = null;

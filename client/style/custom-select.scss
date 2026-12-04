@@ -1,3 +1,5 @@
+@use "colors" as *;
+
 .custom-select {
     box-sizing: border-box;
     position: absolute;
@@ -9,7 +11,9 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    box-shadow: 1px 1px 2px $hover, -1px 1px 2px $hover;
+    box-shadow:
+        1px 1px 2px $hover,
+        -1px 1px 2px $hover;
 
     input {
         width: 100%;
@@ -40,13 +44,15 @@
 @mixin dark-custom-select {
     .custom-select {
         background-color: $dark-base;
-        box-shadow: 1px 1px 2px $dark-selection, -1px 1px 2px $dark-selection;
+        box-shadow:
+            1px 1px 2px $dark-selection,
+            -1px 1px 2px $dark-selection;
 
         input {
             color: $dark-hover;
             border-bottom: 1px solid $dark-hover;
         }
-        
+
         ul li:hover {
             background-color: $dark-hover;
             color: $dark-base;

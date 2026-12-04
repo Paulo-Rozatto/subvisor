@@ -1,3 +1,5 @@
+@use "colors" as *;
+
 .stats-bar {
     display: flex;
     flex-direction: row;
@@ -18,10 +20,31 @@
 
     .left {
         justify-content: flex-start;
+        flex-shrink: 0;
+    }
+
+    .center {
+        justify-content: center;
+        min-width: 0;
+        flex: 1 1 auto;
     }
 
     .right {
         justify-content: flex-end;
+        flex-shrink: 0;
+    }
+
+    .context-hint {
+        cursor: default;
+        font-size: 0.84rem;
+        color: $hover;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+
+        &:hover {
+            background-color: transparent;
+        }
     }
 
     .item {
@@ -35,6 +58,14 @@
 
     .text-highlight {
         color: $hover;
+    }
+
+    #current-image {
+        display: inline-block;
+        max-width: 35vw;
+        vertical-align: bottom;
+        white-space: nowrap;
+        text-overflow: ellipsis;
     }
 
     select {
@@ -58,6 +89,10 @@
     }
 
     .text-highlight {
+        color: $dark-hover;
+    }
+
+    .context-hint {
         color: $dark-hover;
     }
 

@@ -8,6 +8,7 @@ const infoButton = document.querySelector("#info-button");
 const timer = document.querySelector("#timer");
 const objLength = document.querySelector("#obj-length");
 const currentZoom = document.querySelector("#current-zoom");
+const currentImage = document.querySelector("#current-image");
 
 let time = 0;
 let interval;
@@ -33,6 +34,11 @@ export function resetTimer() {
 
 export function setUiPolyLength(length = 0) {
     objLength.innerHTML = `${length.toString().padStart(3, "0")}`;
+}
+
+export function setCurrentImage(index, total, name) {
+    currentImage.textContent = `${index}/${total} · ${name}`;
+    currentImage.parentElement.title = `Foto atual: ${name}`;
 }
 
 export function updateZoom(zoom) {

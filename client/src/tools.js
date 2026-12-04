@@ -10,13 +10,17 @@ import {
 import { focusCanvas, render, window2canvas } from "./renderer";
 import { annotateLeaf } from "./api-consumer";
 import { ClassesHandler as classes } from "./handlers/classes-handler";
+import { emitStateChange } from "./events.js";
 import { setUiPolyLength } from "./handlers/infos-handler.js";
+import { SettingsHandler as settings } from "./handlers/settings-handler";
+import { showToast } from "./toast.js";
 
 let focus, hover, currentMode;
 
 // HELPER OBJECTS
 
 const foreground = {
+    _helper: true,
     points: [],
     class: {
         color: "#00ff00",
@@ -26,6 +30,7 @@ const foreground = {
 };
 
 const background = {
+    _helper: true,
     points: [],
     class: {
         color: "#ff0000",
@@ -99,6 +104,7 @@ const boxPoints = () => {
 };
 
 const box = {
+    _helper: true,
     points: boxPoints(),
     class: {
         color: "#0f0f99",
@@ -139,7 +145,6 @@ async function predictAnnotation(promptPoints, promptLabels, spinner) {
         return;
     }
 
-
     hist.push(image, polygon);
     image.saved = false;
 
@@ -148,7 +153,7 @@ async function predictAnnotation(promptPoints, promptLabels, spinner) {
         ann = polygon;
     } else {
         ann = {
-            class: classes.current || classes.default
+            class: classes.current || classes.default,
         };
 
         image.annotations.push(ann);
@@ -164,6 +169,7 @@ async function predictAnnotation(promptPoints, promptLabels, spinner) {
     focus.polygon.outline = true;
     render();
     setUiPolyLength(newPoints.length);
+    emitStateChange("polygon-predict");
 }
 
 // TOOLS
@@ -182,27 +188,32 @@ const Edit = {
     },
 
     rotate(isLeft) {
-        if (this._poly == null) {
+        if (!this._poly) {
             return;
         }
 
+        hist.push(focus.image, this._poly);
+        focus.image.saved = false;
+
         if (isLeft) {
-            const point = this._poly.points.pop()
+            const point = this._poly.points.pop();
             if (point) {
-                this._poly.points.unshift(point)
+                this._poly.points.unshift(point);
             }
-            
         } else {
-            const point = this._poly.points.shift()
+            const point = this._poly.points.shift();
             if (point) {
-                this._poly.points.push(point)
+                this._poly.points.push(point);
             }
         }
 
         render();
+        emitStateChange("polygon-rotate");
     },
 
-    reset() { },
+    reset() {
+        this.onFocus(null);
+    },
 
     onFocus(poly) {
         if (this._poly !== null) {
@@ -225,22 +236,29 @@ const Edit = {
         window2canvas(newPoint, newPoint);
 
         if (poly === null) {
+            hist.push(focus.image, null);
             const ann = {
                 class: classes.current || classes.default,
                 showPoints: true,
                 points: [newPoint],
             };
-            focus.polygon = ann;
             focus.image.annotations.push(ann);
             focus.image.saved = false;
+            focus.polygon = ann;
             this.onFocus(ann);
 
             focus.point = newPoint;
             hover.point = null;
+            emitStateChange("polygon-create");
             return;
         }
 
-        if (poly.class.limit && poly.points.length >= poly.class.limit) {
+        const effectiveLimit = poly.class.limit || settings.defaultPointLimit;
+        if (effectiveLimit && poly.points.length >= effectiveLimit) {
+            showToast(
+                `Limite de ${effectiveLimit} bolinhas atingido para "${poly.class.name}".`,
+                "warning"
+            );
             return;
         }
 
@@ -295,16 +313,18 @@ const Edit = {
             points.splice(index + 1, 0, newPoint);
         }
 
-        setUiPolyLength(poly.points.length)
+        poly.dirty = true;
+        setUiPolyLength(poly.points.length);
         focus.point = newPoint;
         hover.point = null;
+        emitStateChange("polygon-points");
     },
 
     onMove(e) {
         hoverPoints(e, this._poly, hover);
     },
 
-    onEnter() { },
+    onEnter() {},
 
     onDelete() {
         let idx;
@@ -320,6 +340,8 @@ const Edit = {
                 focus.image.annotations.splice(idx, 1);
             }
             focus.polygon = null;
+            this.onFocus(null);
+            emitStateChange("polygon-delete");
             return;
         }
 
@@ -334,9 +356,11 @@ const Edit = {
                 focus.polygon.points.splice(idx, 1);
             }
         }
+        focus.polygon.dirty = true;
         focus.point = null;
+        setUiPolyLength(focus.polygon.points.length);
+        emitStateChange("polygon-points");
     },
-
 };
 
 const PredictPoints = {
@@ -362,7 +386,7 @@ const PredictPoints = {
         }
     },
 
-    rotate() { },
+    rotate() {},
 
     reset() {
         foreground.points.length = 0;
@@ -515,7 +539,7 @@ const PredictBox = {
         }
     },
 
-    onDelete() { },
+    onDelete() {},
 };
 
 export let active = Edit;
@@ -547,6 +571,16 @@ export function isEditMode() {
     return active === Edit;
 }
 
+export function getActiveToolName() {
+    if (active === Edit) {
+        return "edit";
+    }
+    if (active === PredictPoints) {
+        return "predict-points";
+    }
+    return "predict-box";
+}
+
 const toolEditButton = document.querySelector("#tool-edit-button");
 const toolPredictButton = document.querySelector("#tool-predict-button");
 const predictPointsButton = document.querySelector("#subtool-points");
@@ -560,6 +594,7 @@ toolEditButton.addEventListener("click", () => {
     toolPredictButton.classList.remove("btn-selected");
     toolEditButton.classList.add("btn-selected");
     editMode();
+    emitStateChange("tool-change");
     focusCanvas();
     render();
 });
@@ -569,6 +604,7 @@ toolPredictButton.addEventListener("click", () => {
     toolPredictButton.classList.add("btn-selected");
     toolEditButton.classList.remove("btn-selected");
     currentMode();
+    emitStateChange("tool-change");
     focusCanvas();
     render();
 });
@@ -578,6 +614,7 @@ predictPointsButton.addEventListener("click", () => {
     predictBoxButton.classList.remove("btn-selected");
     currentMode = pointsMode;
     pointsMode();
+    emitStateChange("tool-change");
     focusCanvas();
     render();
 });
@@ -587,6 +624,7 @@ predictBoxButton.addEventListener("click", () => {
     predictBoxButton.classList.add("btn-selected");
     currentMode = boxMode;
     boxMode();
+    emitStateChange("tool-change");
     focusCanvas();
     render();
 });

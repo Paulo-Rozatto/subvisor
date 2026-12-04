@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -128,14 +130,13 @@ public class DatasetApi {
                 .sorted()
                 .toList();
 
-        String rootPath = Paths.get(path).getName(0).toString();
-        String configPath = Paths.get(DATASETS_PATH.toString(), rootPath, "config.json").toString();
-        File configFile = new File(configPath);
+        Path configPath = resolveConfigPath(path);
+        File configFile = configPath.toFile();
         String configs = "";
 
         if (configFile.isFile() && !configFile.isDirectory()) {
             try {
-                configs = FileUtils.readFileToString(configFile, "utf-8");
+                configs = FileUtils.readFileToString(configFile, StandardCharsets.UTF_8);
             } catch (IOException e) {
                 log.error("Failed to fetch config file {} at path {}", configFile, path, e);
                 return ResponseEntity
@@ -199,32 +200,104 @@ public class DatasetApi {
         try {
             log.info("Saving annotation file '{}' at path {}", fileName, path);
             Files.createDirectories(dirPath);
-            File file = new File(dirPath + "/" + fileName);
-            FileWriter fw = new FileWriter(file.getAbsoluteFile());
-            BufferedWriter bw = new BufferedWriter(fw);
-            bw.write(fileContent);
-            bw.close();
+            Path filePath = dirPath.resolve(fileName);
+            try (BufferedWriter bw = Files.newBufferedWriter(filePath, StandardCharsets.UTF_8)) {
+                bw.write(fileContent);
+            }
         } catch (IOException e) {
-            log.error("An error occurred when trying to save annotation with the payload: {}", payload);
+            log.error("An error occurred when trying to save annotation '{}' at path '{}'", fileName, path, e);
         }
 
     }
 
     @PostMapping("/save-config")
     public void saveConfig(@RequestBody ConfigUpdateMessage payload) {
-        String rootPath = Paths.get(payload.path()).getName(0).toString();
-        String configPath = Paths.get(DATASETS_PATH.toString(), rootPath, "config.json").toString();
+        String configPath = resolveConfigPath(payload.path()).toString();
         File configFile = new File(configPath);
 
         ReentrantLock lock = locks.computeIfAbsent(configPath, k -> new ReentrantLock());
         lock.lock();
         try {
             log.info("Saving config file at {}.", configPath);
-            FileUtils.writeStringToFile(configFile, payload.configString(), "utf-8");
+            FileUtils.writeStringToFile(configFile, payload.configString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            log.error("An error occurred when trying to save config at path {} with payload: {} ", configPath, payload);
+            log.error("An error occurred when trying to save config at path {}", configPath, e);
         } finally {
             lock.unlock();
         }
+    }
+
+    static Path resolveConfigPath(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return DATASETS_PATH.resolve("config.json");
+        }
+        Path parsed = Paths.get(path.trim());
+        if (parsed.getNameCount() == 0) {
+            return DATASETS_PATH.resolve("config.json");
+        }
+        String firstSegment = parsed.getName(0).toString();
+        if (firstSegment.isEmpty()) {
+            return DATASETS_PATH.resolve("config.json");
+        }
+        return DATASETS_PATH.resolve(firstSegment).resolve("config.json");
+    }
+
+    /**
+     * Saves an exported .zip into a folder chosen by the user (instead of the browser's downloads folder).
+     * Returns the absolute path of the written file.
+     */
+    @PostMapping("/export")
+    public ResponseEntity<String> exportZip(@RequestParam String dir,
+                                            @RequestParam String fileName,
+                                            @RequestBody byte[] content) {
+        if (fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")
+                || !fileName.toLowerCase().endsWith(".zip")) {
+            log.warn("Invalid export file name '{}'.", fileName);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Nome de arquivo inválido.");
+        }
+
+        String rawDir = dir.trim();
+        if (rawDir.equals("~") || rawDir.startsWith("~/") || rawDir.startsWith("~\\")) {
+            rawDir = System.getProperty("user.home") + rawDir.substring(1);
+        }
+
+        Path targetDir;
+        try {
+            targetDir = Paths.get(rawDir);
+        } catch (InvalidPathException e) {
+            log.warn("Invalid export directory '{}'.", dir);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Pasta de exportação inválida.");
+        }
+
+        if (rawDir.isEmpty() || !targetDir.isAbsolute()) {
+            log.warn("Export directory '{}' is not an absolute path.", dir);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Informe o caminho completo da pasta (ex.: /home/usuario/anotacoes ou ~/anotacoes).");
+        }
+
+        targetDir = targetDir.normalize();
+
+        try {
+            Files.createDirectories(targetDir);
+            Path target = uniqueFile(targetDir, fileName);
+            Files.write(target, content, StandardOpenOption.CREATE_NEW);
+            log.info("Exported {} bytes to {}.", content.length, target);
+            return ResponseEntity.ok(target.toString());
+        } catch (IOException e) {
+            log.error("Failed to export '{}' to {}.", fileName, targetDir, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Não foi possível gravar na pasta informada.");
+        }
+    }
+
+    // never overwrites an existing export: "name.zip", "name (1).zip", "name (2).zip"...
+    private static Path uniqueFile(Path dir, String fileName) {
+        Path candidate = dir.resolve(fileName);
+        String base = fileName.substring(0, fileName.length() - ".zip".length());
+
+        for (int i = 1; Files.exists(candidate); i++) {
+            candidate = dir.resolve(base + " (" + i + ").zip");
+        }
+        return candidate;
     }
 }
