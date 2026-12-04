@@ -1,15 +1,24 @@
 import * as hist from "./history.js";
 import * as renderer from "./renderer.js";
 import * as tools from "./tools.js";
-import { MOUSE, event2canvas } from "./utils.js";
+import {
+    MOUSE,
+    closeActiveModal,
+    event2canvas,
+    getActiveModal,
+} from "./utils.js";
 import { saveAllImages, saveImage } from "./autosave.js";
+import { emitStateChange } from "./events.js";
+import { findPolygonAtPoint } from "./polygon-utils.js";
 import { onPermissionGranted } from "./storage.js";
 import { setCurrentClass } from "./handlers/classes-handler.js";
 import { setUiPolyLength } from "./handlers/infos-handler.js";
+import { showToast } from "./toast.js";
 
 export const IMAGE_LIST = [];
 const coordX = document.querySelector("#coord-x");
 const coordY = document.querySelector("#coord-y");
+const cursorCanvasPt = { x: 0, y: 0 };
 
 export const focus = {
     _image: null,
@@ -18,10 +27,17 @@ export const focus = {
     _multiFocus: [],
 
     set image(newImage) {
+        if (this._polygon !== null) {
+            this._polygon.focused = false;
+            this._polygon.showPoints = false;
+            this._polygon.outline = false;
+        }
         this._image = newImage;
         this._polygon = null;
         this._point = null;
         this.clearMultiFocus();
+        setUiPolyLength(0);
+        emitStateChange("image");
     },
 
     get image() {
@@ -43,6 +59,7 @@ export const focus = {
         this._point = null;
         this.clearMultiFocus();
         setUiPolyLength(this._polygon?.points.length || 0);
+        emitStateChange("focus-polygon");
     },
 
     get polygon() {
@@ -59,8 +76,8 @@ export const focus = {
             coordX.innerText = Math.round(newPoint.x);
             coordY.innerText = Math.round(newPoint.y);
         } else {
-            coordX.innerText = '000';
-            coordY.innerText = '000';
+            coordX.innerText = "000";
+            coordY.innerText = "000";
         }
 
         this._point = newPoint;
@@ -163,6 +180,139 @@ export function setImage(name, image) {
     tools.active.activate();
 
     renderer.setImage(image);
+    emitStateChange("image");
+}
+
+export function selectPolygon(polygon) {
+    if (!focus.image || !polygon) {
+        return;
+    }
+
+    if (polygon.hidden) {
+        polygon.hidden = false;
+    }
+
+    focus.polygon = polygon;
+    if (polygon.class?.name) {
+        setCurrentClass(polygon.class.name);
+    }
+    tools.active.onFocus(polygon);
+    renderer.focusCanvas();
+    renderer.render();
+}
+
+export function changePolygonClass(polygon, newClass) {
+    if (!focus.image || !polygon || !newClass || polygon.class === newClass) {
+        return false;
+    }
+
+    hist.push(focus.image, polygon);
+    polygon.class = newClass;
+    focus.image.saved = false;
+
+    if (focus.polygon === polygon) {
+        setCurrentClass(newClass.name);
+    }
+
+    renderer.render();
+    emitStateChange("polygon-class");
+    showToast(`Classe alterada para "${newClass.name}".`, "success");
+    return true;
+}
+
+export function deletePolygon(polygon) {
+    if (!focus.image || !polygon) {
+        return false;
+    }
+
+    const idx = focus.image.annotations.indexOf(polygon);
+    if (idx === -1) {
+        return false;
+    }
+
+    hist.push(focus.image, polygon);
+    focus.image.annotations.splice(idx, 1);
+
+    if (focus.polygon === polygon) {
+        focus.polygon = null;
+        tools.active.onFocus(null);
+    }
+    if (hover.polygon === polygon) {
+        hover.polygon = null;
+    }
+
+    focus.image.saved = false;
+    renderer.render();
+    emitStateChange("polygon-delete");
+    showToast("Polígono excluído (Ctrl+Z para desfazer).", "info");
+    return true;
+}
+
+export function togglePolygonVisibility(polygon) {
+    if (!focus.image || !polygon) {
+        return false;
+    }
+
+    polygon.hidden = !polygon.hidden;
+    if (polygon.hidden) {
+        if (focus.polygon === polygon) {
+            focus.polygon = null;
+            tools.active.onFocus(null);
+        }
+        if (hover.polygon === polygon) {
+            hover.polygon = null;
+        }
+    }
+
+    renderer.render();
+    emitStateChange("polygon-visibility");
+    return true;
+}
+
+export function setAllPolygonsVisibility(hidden) {
+    if (!focus.image) {
+        return;
+    }
+
+    for (const ann of focus.image.annotations) {
+        if (ann && !ann._helper && !ann.unfilled && ann.class?.name) {
+            ann.hidden = hidden;
+        }
+    }
+
+    if (hidden) {
+        if (focus.polygon) {
+            focus.polygon = null;
+            tools.active.onFocus(null);
+        }
+        hover.polygon = null;
+    }
+
+    renderer.render();
+    emitStateChange("polygon-visibility");
+}
+
+function syncFocusAfterHistory() {
+    focus.point = null;
+    hover.point = null;
+
+    if (focus.polygon && !focus.image?.annotations.includes(focus.polygon)) {
+        focus.polygon = null;
+        tools.active.onFocus(null);
+    } else if (focus.polygon) {
+        setUiPolyLength(focus.polygon.points.length);
+        if (focus.polygon.class?.name) {
+            setCurrentClass(focus.polygon.class.name);
+        }
+        tools.active.onFocus(focus.polygon);
+    }
+
+    if (hover.polygon && !focus.image?.annotations.includes(hover.polygon)) {
+        hover.polygon = null;
+    }
+
+    renderer.render();
+    emitStateChange("history-sync");
 }
 
 function saveAnnotation(image) {
@@ -206,6 +356,7 @@ function onMouseMove(e) {
         return;
     }
 
+    const prevHoverPoint = hover.point;
     tools.active.onMove(e);
 
     if (hover.point !== null) {
@@ -213,32 +364,17 @@ function onMouseMove(e) {
         return;
     }
 
-    const l = focus.image.annotations.length;
-    let annotation;
+    event2canvas(e, cursorCanvasPt);
+    const hitPolygon = findPolygonAtPoint(
+        focus.image.annotations,
+        cursorCanvasPt
+    );
 
-    if (
-        hover.polygon !== null &&
-        !renderer.ctx.isPointInPath(hover.polygon.path, e.offsetX, e.offsetY)
-    ) {
-        hover.polygon = null;
-        renderer.canvas.style.cursor = "default";
+    if (hitPolygon !== hover.polygon || prevHoverPoint !== hover.point) {
+        hover.polygon = hitPolygon;
+        renderer.canvas.style.cursor = hitPolygon ? "pointer" : "default";
         renderer.render();
-        return;
     }
-
-    for (let i = 0; i < l; i++) {
-        annotation = focus.image.annotations[i];
-        if (
-            annotation !== hover.polygon &&
-            annotation.path &&
-            renderer.ctx.isPointInPath(annotation.path, e.offsetX, e.offsetY)
-        ) {
-            hover.polygon = annotation;
-            renderer.canvas.style.cursor = "pointer";
-        }
-    }
-
-    renderer.render();
 }
 
 function onClick(e) {
@@ -281,8 +417,41 @@ function onWheel(e) {
     renderer.render();
 }
 
+function isEditableElement(target) {
+    if (!target) {
+        return false;
+    }
+    const tag = target.tagName;
+    return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        Boolean(target.isContentEditable)
+    );
+}
+
 function onKeyDown(e) {
     const key = e.key.toLowerCase();
+    const activeModal = getActiveModal();
+
+    if (key === "escape") {
+        if (activeModal) {
+            e.preventDefault();
+            closeActiveModal();
+            return;
+        }
+
+        const classesSelect = document.querySelector("#classes-select");
+        if (classesSelect && !classesSelect.classList.contains("hide")) {
+            e.preventDefault();
+            classesSelect.classList.add("hide");
+            return;
+        }
+    }
+
+    if (activeModal || isEditableElement(e.target)) {
+        return;
+    }
 
     if (e.shiftKey && e.ctrlKey && key === "s") {
         e.preventDefault();
@@ -295,20 +464,23 @@ function onKeyDown(e) {
             case "s": {
                 e.preventDefault();
                 saveAnnotation(focus.image);
-                break;
+                return;
             }
 
             case "z": {
-                hist.undo(focus.image);
-                focus.point = null;
-                hover.point = null;
+                e.preventDefault();
+                if (hist.undo(focus.image)) {
+                    syncFocusAfterHistory();
+                }
                 return;
             }
 
             case "y": {
-                hist.redo(focus.image);
-                focus.point = null;
-                hover.point = null;
+                e.preventDefault();
+                if (hist.redo(focus.image)) {
+                    syncFocusAfterHistory();
+                }
+                return;
             }
         }
     }
@@ -321,6 +493,7 @@ function onKeyDown(e) {
                 focus.polygon !== null &&
                 focus.point !== null
             ) {
+                e.preventDefault();
                 tools.active.onDelete(focus);
                 renderer.render();
             }
@@ -343,7 +516,7 @@ function onKeyDown(e) {
         case "arrowright":
         case "arrowleft": {
             tools.active.rotate(key === "arrowleft");
-            break
+            break;
         }
     }
 }
@@ -361,8 +534,8 @@ function onBeforeUnload(e) {
 renderer.canvas.addEventListener("pointermove", onMouseMove);
 renderer.canvas.addEventListener("wheel", onWheel);
 renderer.canvas.addEventListener("pointerdown", onClick);
-renderer.canvas.addEventListener("keydown", onKeyDown);
 renderer.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("keydown", onKeyDown);
 
 addEventListener("beforeunload", onBeforeUnload);
 addEventListener("resize", renderer.reset);

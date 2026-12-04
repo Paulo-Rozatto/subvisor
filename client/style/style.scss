@@ -4,6 +4,7 @@
 @use "custom-select" as *;
 @use "form" as *;
 @use "modals" as *;
+@use "polygons-panel" as *;
 @import "../node_modules/bootstrap-icons/font/bootstrap-icons.css";
 
 * {
@@ -51,25 +52,34 @@ header section:nth-child(3) {
 main {
     display: flex;
     flex-direction: row;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
 }
 
-aside,
-.image-list {
-    flex: 20%;
+aside {
+    flex: 0 0 280px;
+    width: 280px;
+    min-width: 240px;
+    max-width: 340px;
     display: flex;
     flex-direction: column;
-    min-width: 200px;
+    overflow: hidden;
+    background-color: $primary;
+    border-left: 1px solid $base;
+}
+
+.image-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
     background-color: $primary;
 }
 
-aside {
-    border-left: 1px solid $base;
-}
-
 .display {
-    flex: 80%;
+    flex: 1;
+    min-width: 0;
     background-color: $base-light;
     position: relative;
 }
@@ -145,9 +155,70 @@ aside {
     cursor: pointer;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
     color: $base;
     background-color: $selection;
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+    outline: 2px solid $selection;
+    outline-offset: 2px;
+}
+
+.app-toast {
+    position: fixed;
+    bottom: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 250;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(560px, calc(100vw - 24px));
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    background-color: $base;
+    color: $accent;
+    border: 1px solid $hover;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    overflow: visible;
+
+    &.app-toast-success {
+        border-color: $selection;
+
+        i {
+            color: $selection;
+        }
+    }
+
+    &.app-toast-warning {
+        border-color: #ffd54f;
+
+        i {
+            color: #ffd54f;
+        }
+    }
+
+    &.app-toast-error {
+        border-color: #ef5350;
+
+        i {
+            color: #ef5350;
+        }
+    }
+
+    &.app-toast-info i {
+        color: $hover;
+    }
 }
 
 .btn-icon {
@@ -247,6 +318,7 @@ aside {
     @include dark-custom-select;
     @include dark-form;
     @include dark-modals;
+    @include dark-polygons-panel;
 
     body {
         color: $dark-accent;
@@ -275,9 +347,34 @@ aside {
         box-shadow: 1px 2px 3px $dark-base-light;
     }
 
-    .btn:hover {
+    .btn:hover:not(:disabled) {
         color: $dark-primary;
         background-color: $dark-hover;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    a:focus-visible {
+        outline-color: $dark-selection;
+    }
+
+    .app-toast {
+        background-color: $dark-base;
+        color: $dark-accent;
+        border-color: $dark-hover;
+
+        &.app-toast-success {
+            border-color: $dark-selection;
+
+            i {
+                color: $dark-selection;
+            }
+        }
+
+        &.app-toast-info i {
+            color: $dark-hover;
+        }
     }
 
     .btn-selected {

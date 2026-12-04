@@ -682,8 +682,77 @@
             <article class="display">
                 <canvas id="canvas" tabindex="1"></canvas>
             </article>
-            <aside>
-                <section class="image-list"></section>
+            <aside id="side-panel" aria-label="Painel de polígonos e imagens">
+                <section
+                    class="polygons-panel"
+                    aria-labelledby="polygons-panel-title"
+                >
+                    <div class="side-section-header">
+                        <h3 id="polygons-panel-title">
+                            <i class="bi bi-pentagon" aria-hidden="true"></i>
+                            Polígonos
+                            <span class="side-count-badge" id="polygons-count"
+                                >0</span
+                            >
+                        </h3>
+                        <div class="side-section-actions">
+                            <button
+                                type="button"
+                                class="btn side-icon-btn"
+                                id="polygons-toggle-all-visibility"
+                                title="Nenhum polígono nesta imagem"
+                                aria-label="Ocultar todos os polígonos"
+                                disabled
+                            >
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="polygons-controls" id="polygons-controls">
+                        <select
+                            id="polygons-filter-class"
+                            class="side-select"
+                            aria-label="Filtrar polígonos por classe"
+                            title="Filtrar por classe"
+                        >
+                            <option value="all">Todas as classes</option>
+                        </select>
+                        <select
+                            id="polygons-sort"
+                            class="side-select"
+                            aria-label="Ordenar polígonos"
+                            title="Ordenar polígonos"
+                        >
+                            <option value="index">Ordem (#)</option>
+                            <option value="class-asc">Classe (A–Z)</option>
+                            <option value="points-desc">Mais bolinhas</option>
+                            <option value="points-asc">Menos bolinhas</option>
+                        </select>
+                    </div>
+
+                    <ul
+                        class="polygons-list"
+                        id="polygons-list"
+                        aria-label="Lista de polígonos da imagem atual"
+                    ></ul>
+                </section>
+
+                <section
+                    class="images-panel"
+                    aria-labelledby="images-panel-title"
+                >
+                    <div class="side-section-header">
+                        <h3 id="images-panel-title">
+                            <i class="bi bi-images" aria-hidden="true"></i>
+                            Imagens
+                            <span class="side-count-badge" id="images-count"
+                                >0</span
+                            >
+                        </h3>
+                    </div>
+                    <section class="image-list"></section>
+                </section>
             </aside>
         </main>
 

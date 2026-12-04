@@ -1,6 +1,8 @@
+import * as hist from "../history.js";
 import { IMAGE_LIST, focus } from "../app";
 import { PermissionError, getStore, onPermissionGranted } from "../storage";
 import { focusCanvas, render } from "../renderer";
+import { emitStateChange } from "../events.js";
 import { modalToggle } from "../utils";
 
 const defaultClass = {
@@ -131,18 +133,17 @@ function applyClassSelection(className) {
     const previousName = currentClass?.name;
     setCurrentClass(className);
 
-    if (
-        currentClass &&
-        focus.polygon &&
-        focus.polygon.class !== currentClass
-    ) {
-        focus.polygon.class = currentClass;
+    if (currentClass && focus.polygon && focus.polygon.class !== currentClass) {
         if (focus.image) {
+            hist.push(focus.image, focus.polygon);
             focus.image.saved = false;
         }
+        focus.polygon.class = currentClass;
+        emitStateChange("class-change");
         focusCanvas();
         render();
     } else if (previousName !== currentClass?.name) {
+        emitStateChange("class-select");
         render();
     }
 }
@@ -271,6 +272,7 @@ function deleteClass(clss) {
     rebuildClassesDropdown();
     renderManageClassesList();
     persistClasses();
+    emitStateChange("classes-updated");
     render();
 }
 
@@ -427,7 +429,9 @@ function saveNewClass(event) {
 
     const limitResult = parseOptionalLimit(pointLimitInput.value);
     if (!limitResult.valid) {
-        alert("O limite de bolinhas (pontos) deve ser um número maior ou igual a 3.");
+        alert(
+            "O limite de bolinhas (pontos) deve ser um número maior ou igual a 3."
+        );
         return;
     }
 
@@ -473,6 +477,7 @@ function saveNewClass(event) {
         persistClasses();
         resetClassForm();
         renderManageClassesList();
+        emitStateChange("classes-updated");
         render();
         return;
     }
@@ -497,6 +502,7 @@ function saveNewClass(event) {
     applyClassSelection(className);
     resetClassForm();
     renderManageClassesList();
+    emitStateChange("classes-updated");
 }
 
 function toggleClassesOptions() {
@@ -535,12 +541,14 @@ function setClasses(newClasses) {
     }
 
     rebuildClassesDropdown();
+    emitStateChange("classes-updated");
 }
 
 function push(newClass) {
     classes.push(newClass);
     rebuildClassesDropdown();
     persistClasses();
+    emitStateChange("classes-updated");
 }
 
 function updateLimit(className, limit) {
@@ -554,6 +562,7 @@ function updateLimit(className, limit) {
     if (!classesModal.classList.contains("hide")) {
         renderManageClassesList();
     }
+    emitStateChange("classes-updated");
     return true;
 }
 

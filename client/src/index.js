@@ -1,4 +1,5 @@
 import "./handlers/classes-handler.js";
+import "./handlers/polygons-handler.js";
 import "./handlers/points-handler.js";
 import "./handlers/export-handler.js";
 import "./handlers/settings-handler.js";

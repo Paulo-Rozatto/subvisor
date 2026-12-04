@@ -47,6 +47,10 @@ function draw(timestamp) {
     for (let i = 0; i < l; i++) {
         poly = polygons[i];
 
+        if (poly.hidden) {
+            continue;
+        }
+
         const m = poly.points.length;
 
         if (!poly.unfilled && m > 0) {
