@@ -14,10 +14,35 @@ const datasetsButton = document.querySelector("#datasets-list-button");
 const datasetsModal = document.querySelector("#datasets-modal");
 const closeDatasetsModalBtn = document.querySelector("#close-datasets-modal");
 const datasetsList = document.querySelector("#datasets-list");
+const datasetsFeedback = document.querySelector("#datasets-feedback");
 const datasetsPick = document.querySelector("#datasets-pick");
 const openFolder = document.querySelector("#open-folder");
 const imageList = document.querySelector(".image-list");
 const currentPathEl = document.querySelector("#current-path");
+
+function showDatasetsFeedback(message, type = "warning") {
+    if (!datasetsFeedback) {
+        return;
+    }
+    if (!message) {
+        datasetsFeedback.classList.add("hide");
+        datasetsFeedback.textContent = "";
+        return;
+    }
+    datasetsFeedback.textContent = "";
+    const icon = document.createElement("i");
+    icon.className =
+        type === "error"
+            ? "bi bi-exclamation-triangle-fill"
+            : "bi bi-info-circle-fill";
+    icon.setAttribute("aria-hidden", "true");
+
+    const text = document.createElement("span");
+    text.textContent = message;
+
+    datasetsFeedback.append(icon, text);
+    datasetsFeedback.className = `modal-feedback is-${type}`;
+}
 
 let currentPath = "/";
 export let selected;
@@ -74,18 +99,23 @@ async function pickDataset(preferredImageName = null) {
         datasetInfo = await API.fetchDatasetInfo(path);
     } catch (e) {
         console.error("ERRO: falha ao carregar dataset", e);
-        alert("Não foi possível carregar os arquivos desta pasta.");
+        showDatasetsFeedback(
+            "Não foi possível carregar os arquivos desta pasta. Verifique o servidor ou use 'Abrir arquivo(s)'.",
+            "error"
+        );
         return;
     }
 
     const imageNames = datasetInfo?.imageList || [];
     if (imageNames.length === 0) {
-        alert(
-            "Nenhuma imagem (.jpg, .jpeg, .png, .webp) encontrada nesta pasta. " +
-                'Use "Abrir arquivo(s)", "Abrir pasta local" ou arraste arquivos para cá.'
+        showDatasetsFeedback(
+            'Nenhuma imagem (.jpg, .jpeg, .png, .webp) encontrada nesta pasta. Use "Abrir arquivo(s)" acima ou copie imagens para ~/subvisor/datasets.',
+            "warning"
         );
         return;
     }
+
+    showDatasetsFeedback("");
 
     let configs = {};
     if (datasetInfo.configString) {
@@ -189,10 +219,12 @@ function appendToDirList(dirsInfo, parent) {
         fragment.append(element);
     });
 
+    let hasImages = false;
     files.forEach((file) => {
         const element = document.createElement("li");
         element.innerText = file;
         if (IMAGE_FILE_REGEX.test(file)) {
+            hasImages = true;
             element.classList.add("img-file");
             element.title = "Clique para abrir esta imagem";
             element.onclick = () => pickDataset(file);
@@ -200,11 +232,32 @@ function appendToDirList(dirsInfo, parent) {
         fragment.append(element);
     });
 
-    if (!parent && directories.length === 0 && files.length === 0) {
+    if (datasetsPick) {
+        datasetsPick.disabled = !hasImages;
+        datasetsPick.title = hasImages
+            ? "Abrir todas as imagens desta pasta"
+            : 'Nenhuma imagem nesta pasta. Use "Abrir arquivo(s)" ou copie imagens para ~/subvisor/datasets.';
+    }
+
+    if (directories.length === 0 && files.length === 0) {
         const emptyEl = document.createElement("li");
         emptyEl.classList.add("empty-state");
-        emptyEl.innerText =
-            "Nenhuma pasta ou imagem em ~/subvisor/datasets. Use os botões acima ou arraste arquivos/pastas para abrir.";
+
+        const icon = document.createElement("i");
+        icon.className = "bi bi-folder2-open";
+        icon.setAttribute("aria-hidden", "true");
+
+        const title = document.createElement("strong");
+        title.textContent = parent
+            ? "Esta subpasta está vazia"
+            : "Pasta de datasets vazia";
+
+        const hint = document.createElement("small");
+        hint.innerHTML = parent
+            ? 'Clique em <strong>"Abrir arquivo(s)"</strong> acima, volte para <code>..</code> ou copie imagens (.jpg, .png, .webp) para <code>~/subvisor/datasets</code>.'
+            : 'Use <strong>"Abrir arquivo(s)"</strong> ou <strong>"Abrir pasta local"</strong> acima, arraste imagens para a janela ou copie imagens para <code>~/subvisor/datasets</code>.';
+
+        emptyEl.append(icon, title, hint);
         fragment.append(emptyEl);
     }
 
@@ -213,7 +266,11 @@ function appendToDirList(dirsInfo, parent) {
 
 async function showDatasets() {
     datasetsList.innerHTML = "";
+    showDatasetsFeedback("");
     currentPathEl.innerText = currentPath || "/";
+    if (datasetsPick) {
+        datasetsPick.disabled = true;
+    }
     modalToggle(datasetsModal);
 
     try {
@@ -232,8 +289,15 @@ async function showDatasets() {
         console.error("ERRO: falha ao listar datasets do servidor", e);
         const errEl = document.createElement("li");
         errEl.classList.add("empty-state");
-        errEl.innerText =
-            "Não foi possível listar ~/subvisor/datasets. Você ainda pode abrir arquivos ou pastas locais acima.";
+        const icon = document.createElement("i");
+        icon.className = "bi bi-wifi-off";
+        icon.setAttribute("aria-hidden", "true");
+        const title = document.createElement("strong");
+        title.textContent = "Não foi possível listar ~/subvisor/datasets";
+        const hint = document.createElement("small");
+        hint.innerHTML =
+            'Você ainda pode clicar em <strong>"Abrir arquivo(s)"</strong> acima ou copiar imagens para <code>~/subvisor/datasets</code> com o servidor em execução.';
+        errEl.append(icon, title, hint);
         datasetsList.append(errEl);
     }
 }

@@ -25,7 +25,9 @@
     background-color: rgba($color: $primary, $alpha: 0.25);
     text-align: center;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
 
     i.bi-cloud-arrow-up {
         font-size: 2rem;
@@ -119,13 +121,40 @@
     }
 
     .empty-state {
+        flex-direction: column;
         justify-content: center;
+        align-items: center;
         text-align: center;
+        gap: 6px;
         border-bottom: none;
-        opacity: 0.85;
+        opacity: 0.95;
         font-family: sans-serif;
         font-size: 0.9rem;
-        padding: 1.2rem 0.8rem;
+        padding: 1.25rem 0.9rem;
+
+        i {
+            font-size: 1.6rem;
+            color: $hover;
+        }
+
+        strong {
+            color: $selection;
+            font-size: 0.95rem;
+        }
+
+        small {
+            font-family: sans-serif;
+            font-size: 0.84rem;
+            line-height: 1.4;
+            max-width: 460px;
+        }
+
+        code {
+            font-family: monospace;
+            padding: 1px 4px;
+            border-radius: 3px;
+            background-color: rgba($color: $primary, $alpha: 0.45);
+        }
     }
 }
 
@@ -157,6 +186,20 @@
         li.img-file:hover {
             background-color: $dark-hover;
             color: $dark-base;
+        }
+
+        .empty-state {
+            i {
+                color: $dark-hover;
+            }
+
+            strong {
+                color: $dark-selection;
+            }
+
+            code {
+                background-color: rgba($color: $dark-primary, $alpha: 0.7);
+            }
         }
     }
 }

@@ -316,16 +316,23 @@
             </form>
         </article>
 
-        <article class="modal hide" id="datasets-modal">
+        <article
+            class="modal hide"
+            id="datasets-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="datasets-modal-title"
+        >
             <div class="modal-header-row">
-                <h2>Arquivos</h2>
+                <h2 id="datasets-modal-title">Arquivos</h2>
                 <button
                     type="button"
                     class="btn modal-close-btn"
                     id="close-datasets-modal"
-                    title="Fechar"
+                    title="Fechar (Esc)"
+                    aria-label="Fechar modal de arquivos"
                 >
-                    <i class="bi bi-x-lg"></i>
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
 
@@ -360,12 +367,26 @@
             </div>
 
             <div class="server-datasets-header">
-                <span>Datasets do servidor (<code>~/subvisor/datasets</code>):</span>
+                <span
+                    >Datasets do servidor (<code>~/subvisor/datasets</code
+                    >):</span
+                >
                 <small id="current-path">/</small>
             </div>
+            <div
+                class="modal-feedback hide"
+                id="datasets-feedback"
+                role="status"
+                aria-live="polite"
+            ></div>
             <ul id="datasets-list"></ul>
             <div class="datasets-modal-footer">
-                <button type="button" class="btn" id="datasets-pick">
+                <button
+                    type="button"
+                    class="btn"
+                    id="datasets-pick"
+                    aria-label="Selecionar pasta atual de datasets"
+                >
                     Selecionar pasta
                 </button>
                 <button
@@ -373,8 +394,10 @@
                     class="btn"
                     id="open-folder"
                     title="Abrir ~/subvisor/datasets no gerenciador de arquivos do sistema"
+                    aria-label="Abrir pasta de datasets no gerenciador de arquivos"
                 >
-                    <i class="bi bi-folder-symlink"></i> Abrir pasta do servidor
+                    <i class="bi bi-folder-symlink" aria-hidden="true"></i>
+                    Abrir pasta do servidor
                 </button>
             </div>
         </article>
@@ -460,40 +483,102 @@
             </div>
         </article>
 
-        <article class="modal hide" id="points-manager-modal">
+        <article
+            class="modal hide"
+            id="points-manager-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="points-modal-title"
+        >
             <div class="modal-header-row">
-                <h2>Gerenciar Número de Bolinhas</h2>
+                <h2 id="points-modal-title">Gerenciar Bolinhas (Vértices)</h2>
                 <button
                     type="button"
                     class="btn modal-close-btn"
                     id="close-points-modal"
-                    title="Fechar"
+                    title="Fechar (Esc)"
+                    aria-label="Fechar modal de bolinhas"
                 >
-                    <i class="bi bi-x-lg"></i>
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
 
             <div class="points-manager-body">
-                <div class="points-status-card" id="points-status-card">
-                    <span id="points-status-text"
-                        >Nenhum polígono selecionado.</span
-                    >
-                    <span id="points-limit-badge"></span>
-                </div>
+                <div
+                    class="modal-feedback hide"
+                    id="points-feedback"
+                    role="status"
+                    aria-live="polite"
+                ></div>
 
-                <section class="points-section" id="points-resample-section">
-                    <h3>Ajustar quantidade exata de bolinhas</h3>
-                    <small
-                        >Redistribui uniformemente os vértices ao longo do
-                        contorno do polígono selecionado (suporta Ctrl+Z para
-                        desfazer).</small
-                    >
+                <!-- (a) Poligono selecionado e status -->
+                <section
+                    class="points-status-card"
+                    id="points-status-card"
+                    aria-label="Status do polígono selecionado"
+                >
+                    <div class="points-status-main">
+                        <span
+                            class="class-swatch hide"
+                            id="points-status-swatch"
+                            aria-hidden="true"
+                        ></span>
+                        <div class="points-status-info">
+                            <strong id="points-status-title"
+                                >Nenhum polígono selecionado</strong
+                            >
+                            <small id="points-status-text"
+                                >Selecione um polígono no canvas ou no painel
+                                lateral para ajustar suas bolinhas.</small
+                            >
+                        </div>
+                    </div>
+                    <div class="points-status-badges">
+                        <span
+                            class="points-pill points-pill-count hide"
+                            id="points-current-count-badge"
+                        ></span>
+                        <span
+                            class="points-pill"
+                            id="points-limit-badge"
+                        ></span>
+                    </div>
+                </section>
+
+                <!-- (b) Ajustar quantidade (slider + presets) -->
+                <section
+                    class="points-section"
+                    id="points-resample-section"
+                    aria-labelledby="points-resample-title"
+                >
+                    <div class="points-section-header">
+                        <h3 id="points-resample-title">
+                            1. Ajustar quantidade de bolinhas
+                        </h3>
+                        <span
+                            class="help-tip"
+                            tabindex="0"
+                            title="Redistribui uniformemente as bolinhas ao longo do contorno fechado do polígono selecionado. Suporta Ctrl+Z."
+                            aria-label="Ajuda: redistribui uniformemente as bolinhas ao longo do contorno fechado do polígono selecionado"
+                        >
+                            <i
+                                class="bi bi-question-circle"
+                                aria-hidden="true"
+                            ></i>
+                        </span>
+                    </div>
+                    <p
+                        class="disabled-reason hide"
+                        id="points-resample-disabled-reason"
+                    ></p>
+
                     <div class="points-count-row">
                         <button
                             type="button"
                             class="btn"
                             id="points-dec-5"
-                            title="Diminuir 5"
+                            title="Diminuir 5 bolinhas"
+                            aria-label="Diminuir 5 bolinhas"
                         >
                             -5
                         </button>
@@ -501,7 +586,8 @@
                             type="button"
                             class="btn"
                             id="points-dec-1"
-                            title="Diminuir 1"
+                            title="Diminuir 1 bolinha"
+                            aria-label="Diminuir 1 bolinha"
                         >
                             -1
                         </button>
@@ -511,12 +597,14 @@
                             min="3"
                             max="500"
                             value="16"
+                            aria-label="Quantidade desejada de bolinhas"
                         />
                         <button
                             type="button"
                             class="btn"
                             id="points-inc-1"
-                            title="Aumentar 1"
+                            title="Aumentar 1 bolinha"
+                            aria-label="Aumentar 1 bolinha"
                         >
                             +1
                         </button>
@@ -524,23 +612,41 @@
                             type="button"
                             class="btn"
                             id="points-inc-5"
-                            title="Aumentar 5"
+                            title="Aumentar 5 bolinhas"
+                            aria-label="Aumentar 5 bolinhas"
                         >
                             +5
                         </button>
+                        <span
+                            class="points-delta-badge"
+                            id="points-delta-badge"
+                        ></span>
+                    </div>
+
+                    <div class="points-slider-row">
+                        <small aria-hidden="true">3</small>
                         <input
                             type="range"
                             id="points-target-range"
                             min="3"
                             max="120"
                             value="16"
+                            aria-label="Controle deslizante de quantidade de bolinhas"
                         />
+                        <small aria-hidden="true">120</small>
                     </div>
-                    <div class="points-presets">
+
+                    <div
+                        class="points-presets"
+                        role="group"
+                        aria-label="Valores rápidos de bolinhas"
+                    >
+                        <span class="presets-label">Presets:</span>
                         <button
                             type="button"
                             class="btn points-preset-btn"
                             data-count="4"
+                            aria-label="Definir 4 bolinhas"
                         >
                             4
                         </button>
@@ -548,6 +654,7 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="8"
+                            aria-label="Definir 8 bolinhas"
                         >
                             8
                         </button>
@@ -555,6 +662,7 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="12"
+                            aria-label="Definir 12 bolinhas"
                         >
                             12
                         </button>
@@ -562,6 +670,7 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="16"
+                            aria-label="Definir 16 bolinhas"
                         >
                             16
                         </button>
@@ -569,6 +678,7 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="24"
+                            aria-label="Definir 24 bolinhas"
                         >
                             24
                         </button>
@@ -576,6 +686,7 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="32"
+                            aria-label="Definir 32 bolinhas"
                         >
                             32
                         </button>
@@ -583,14 +694,20 @@
                             type="button"
                             class="btn points-preset-btn"
                             data-count="64"
+                            aria-label="Definir 64 bolinhas"
                         >
                             64
                         </button>
+                        <span
+                            class="presets-divider"
+                            aria-hidden="true"
+                        ></span>
                         <button
                             type="button"
                             class="btn"
                             id="points-half-btn"
-                            title="Reduzir pela metade"
+                            title="Reduzir quantidade pela metade (mínimo 3)"
+                            aria-label="Reduzir quantidade pela metade"
                         >
                             ÷2
                         </button>
@@ -598,16 +715,21 @@
                             type="button"
                             class="btn"
                             id="points-double-btn"
-                            title="Dobrar quantidade"
+                            title="Dobrar quantidade (máximo 500)"
+                            aria-label="Dobrar quantidade"
                         >
                             ×2
                         </button>
                     </div>
+
                     <span
                         class="points-warning hide"
                         id="points-limit-warning"
+                        role="alert"
                     ></span>
-                    <div style="display: flex; justify-content: flex-end">
+
+                    <div class="points-section-footer">
+                        <small id="points-resample-hint"></small>
                         <button
                             type="button"
                             class="btn"
@@ -618,16 +740,49 @@
                     </div>
                 </section>
 
-                <section class="points-section" id="points-simplify-section">
-                    <h3>Simplificar contorno (preservando cantos)</h3>
-                    <small
-                        >Remove bolinhas redundantes em segmentos quase retos
-                        (Douglas-Peucker). Tolerância atual:
-                        <b id="simplify-epsilon-value">2.0 px</b> → resultado
-                        previsto:
-                        <b id="simplify-preview-count">-</b> bolinhas.</small
-                    >
-                    <div class="points-count-row">
+                <!-- (c) Simplificar com previa -->
+                <section
+                    class="points-section"
+                    id="points-simplify-section"
+                    aria-labelledby="points-simplify-title"
+                >
+                    <div class="points-section-header">
+                        <h3 id="points-simplify-title">
+                            2. Simplificar contorno (com prévia)
+                        </h3>
+                        <span
+                            class="help-tip"
+                            tabindex="0"
+                            title="Remove bolinhas redundantes em trechos quase retos (algoritmo Douglas-Peucker), preservando os cantos e o mínimo de 3 bolinhas."
+                            aria-label="Ajuda: remove bolinhas redundantes em trechos quase retos usando Douglas-Peucker, preservando os cantos"
+                        >
+                            <i
+                                class="bi bi-question-circle"
+                                aria-hidden="true"
+                            ></i>
+                        </span>
+                    </div>
+                    <p
+                        class="disabled-reason hide"
+                        id="points-simplify-disabled-reason"
+                    ></p>
+
+                    <div class="simplify-preview-row">
+                        <span
+                            >Tolerância:
+                            <strong id="simplify-epsilon-value"
+                                >2.0 px</strong
+                            ></span
+                        >
+                        <span class="simplify-preview-result">
+                            Prévia:
+                            <strong id="simplify-preview-count">-</strong>
+                            <span id="simplify-preview-delta"></span>
+                        </span>
+                    </div>
+
+                    <div class="points-slider-row">
+                        <small aria-hidden="true">Suave</small>
                         <input
                             type="range"
                             id="simplify-epsilon-range"
@@ -635,7 +790,16 @@
                             max="25"
                             step="0.5"
                             value="2"
+                            aria-label="Tolerância de simplificação em pixels"
                         />
+                        <small aria-hidden="true">Agressiva</small>
+                    </div>
+
+                    <div class="points-section-footer">
+                        <small
+                            class="disabled-reason-inline hide"
+                            id="points-simplify-btn-reason"
+                        ></small>
                         <button
                             type="button"
                             class="btn"
@@ -646,52 +810,107 @@
                     </div>
                 </section>
 
-                <section class="points-section">
-                    <h3>Limite padrão de bolinhas</h3>
-                    <small
-                        >Define o limite máximo ao clicar para adicionar novas
-                        bolinhas (vazio = sem limite). O limite da classe tem
-                        prioridade sobre o limite global.</small
-                    >
-                    <div class="points-count-row">
-                        <label for="points-class-limit-input"
-                            >Classe atual (<span id="points-current-class-name"
-                                >default</span
-                            >):</label
+                <!-- (d) Limites (classe / global) -->
+                <section
+                    class="points-section"
+                    id="points-limits-section"
+                    aria-labelledby="points-limits-title"
+                >
+                    <div class="points-section-header">
+                        <h3 id="points-limits-title">
+                            3. Limites de bolinhas (classe e global)
+                        </h3>
+                        <span
+                            class="help-tip"
+                            tabindex="0"
+                            title="Define o máximo de bolinhas adicionáveis por clique manual (deixe vazio para sem limite). O limite da classe tem prioridade sobre o global."
+                            aria-label="Ajuda: define o máximo de bolinhas adicionáveis por clique manual. O limite da classe tem prioridade sobre o global"
                         >
-                        <input
-                            type="number"
-                            id="points-class-limit-input"
-                            min="3"
-                            placeholder="sem limite"
-                        />
-                        <button
-                            type="button"
-                            class="btn"
-                            id="save-class-limit-btn"
-                        >
-                            Salvar na classe
-                        </button>
+                            <i
+                                class="bi bi-question-circle"
+                                aria-hidden="true"
+                            ></i>
+                        </span>
                     </div>
-                    <div class="points-count-row">
-                        <label for="points-global-limit-input"
-                            >Limite global padrão:</label
-                        >
-                        <input
-                            type="number"
-                            id="points-global-limit-input"
-                            min="3"
-                            placeholder="sem limite"
-                        />
-                        <button
-                            type="button"
-                            class="btn"
-                            id="save-global-limit-btn"
-                        >
-                            Salvar global
-                        </button>
+
+                    <div class="points-limit-grid">
+                        <div class="points-limit-row">
+                            <label for="points-class-limit-input">
+                                Classe ativa (<strong
+                                    id="points-current-class-name"
+                                    >default</strong
+                                >):
+                            </label>
+                            <div class="points-limit-controls">
+                                <input
+                                    type="number"
+                                    id="points-class-limit-input"
+                                    min="3"
+                                    placeholder="sem limite"
+                                    aria-label="Limite de bolinhas para a classe ativa"
+                                />
+                                <button
+                                    type="button"
+                                    class="btn"
+                                    id="save-class-limit-btn"
+                                >
+                                    Salvar classe
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn"
+                                    id="clear-class-limit-btn"
+                                    title="Remover limite da classe"
+                                    aria-label="Remover limite da classe ativa"
+                                >
+                                    Limpar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="points-limit-row">
+                            <label for="points-global-limit-input"
+                                >Limite global padrão:</label
+                            >
+                            <div class="points-limit-controls">
+                                <input
+                                    type="number"
+                                    id="points-global-limit-input"
+                                    min="3"
+                                    placeholder="sem limite"
+                                    aria-label="Limite global padrão de bolinhas"
+                                />
+                                <button
+                                    type="button"
+                                    class="btn"
+                                    id="save-global-limit-btn"
+                                >
+                                    Salvar global
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn"
+                                    id="clear-global-limit-btn"
+                                    title="Remover limite global"
+                                    aria-label="Remover limite global"
+                                >
+                                    Limpar
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
+
+                <div
+                    class="points-shortcuts"
+                    aria-label="Atalhos de teclado úteis"
+                >
+                    <span><kbd>Esc</kbd> Fechar</span>
+                    <span><kbd>Ctrl+Z</kbd> Desfazer</span>
+                    <span><kbd>Ctrl+Y</kbd> Refazer</span>
+                    <span><kbd>Del</kbd> Remover ponto</span>
+                    <span><kbd>← / →</kbd> Rotacionar</span>
+                </div>
             </div>
         </article>
 
