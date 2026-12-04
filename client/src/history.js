@@ -45,7 +45,9 @@ export function undo(focusedImage) {
         return;
     }
 
-    entry.image.saved = entry.saved;
+    // com o autosave o arquivo em disco pode ja conter o estado anterior ao
+    // desfazer, entao a imagem volta a ficar "nao salva" para regravar
+    entry.image.saved = false;
 
     if (entry.polygon === null) {
         const polygon = entry.image.annotations.splice(entry.annLength, 1)[0];
@@ -85,7 +87,7 @@ export function redo(focusedImage) {
         return;
     }
 
-    entry.image.saved = !entry.saved;
+    entry.image.saved = false;
 
     if (entry.polygon === null) {
         entry.image.annotations.splice(entry.annLength, 0, entry.redoCopy);

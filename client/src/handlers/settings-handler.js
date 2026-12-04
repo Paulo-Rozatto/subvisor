@@ -8,12 +8,15 @@ const settingsButton = document.querySelector("#settings-button");
 const maxZoomInput = document.querySelector("#max-zoom");
 const stepZoomInput = document.querySelector("#step-zoom");
 const opacityInput = document.querySelector("#opacity");
+const exportDirInput = document.querySelector("#export-dir");
 
 const DEFAULT = {
     maxZoom: 8,
     stepZoom: 0.1,
     opacity: 0.3,
     opacityHex: "4d",
+    exportDir: "", // vazio: o navegador baixa o .zip na pasta de downloads
+    defaultPointLimit: undefined,
 };
 
 const settings = { ...DEFAULT };
@@ -39,9 +42,25 @@ function load() {
         settings.opacityHex = opacityToHex(settings.opacity);
     }
 
+    const exportDirStorage = localStorage.getItem("export-dir");
+    if (exportDirStorage) {
+        settings.exportDir = exportDirStorage;
+    }
+
+    const defaultPointLimitStorage = localStorage.getItem(
+        "default-point-limit"
+    );
+    if (defaultPointLimitStorage) {
+        const parsed = parseInt(defaultPointLimitStorage, 10);
+        if (!Number.isNaN(parsed) && parsed >= 3) {
+            settings.defaultPointLimit = parsed;
+        }
+    }
+
     maxZoomInput.value = settings.maxZoom;
     stepZoomInput.value = settings.stepZoom;
     opacityInput.value = settings.opacity;
+    exportDirInput.value = settings.exportDir;
 }
 
 function set(event) {
@@ -51,10 +70,12 @@ function set(event) {
     settings.stepZoom = parseFloat(stepZoomInput.value) || settings.stepZoom;
     settings.opacity = parseFloat(opacityInput.value) || settings.opacity;
     settings.opacityHex = opacityToHex(settings.opacity);
+    settings.exportDir = exportDirInput.value.trim();
 
     localStorage.setItem("max-zoom", maxZoomInput.value);
     localStorage.setItem("step-zoom", stepZoomInput.value);
     localStorage.setItem("opacity", opacityInput.value);
+    localStorage.setItem("export-dir", settings.exportDir);
 
     focusCanvas();
     render();
@@ -66,7 +87,18 @@ function show() {
     maxZoomInput.value = settings.maxZoom;
     stepZoomInput.value = settings.stepZoom;
     opacityInput.value = settings.opacity;
+    exportDirInput.value = settings.exportDir;
     modalToggle(settingsModal);
+}
+
+function setDefaultPointLimit(limit) {
+    if (limit && limit >= 3) {
+        settings.defaultPointLimit = limit;
+        localStorage.setItem("default-point-limit", String(limit));
+    } else {
+        settings.defaultPointLimit = undefined;
+        localStorage.removeItem("default-point-limit");
+    }
 }
 
 settingsForm.addEventListener("submit", set);
@@ -86,4 +118,11 @@ export const SettingsHandler = {
     get opacityHex() {
         return settings.opacityHex;
     },
+    get exportDir() {
+        return settings.exportDir;
+    },
+    get defaultPointLimit() {
+        return settings.defaultPointLimit;
+    },
+    setDefaultPointLimit,
 };

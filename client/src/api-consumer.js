@@ -1,4 +1,9 @@
-export const SERVER_URL = "http://localhost:8080";
+export const SERVER_URL =
+    typeof window !== "undefined" &&
+    window.location.protocol.startsWith("http") &&
+    window.location.port !== "1234"
+        ? window.location.origin
+        : "http://localhost:8080";
 const API_URL = `${SERVER_URL}/api`;
 
 export async function annotateLeaf(
@@ -53,8 +58,7 @@ export async function fetchDatasetInfo(path) {
 }
 
 export async function saveXml(path, className, fileName, fileContent) {
-    // todo: treat exceptions
-    await fetch(`${API_URL}/datasets/save-annotation`, {
+    const response = await fetch(`${API_URL}/datasets/save-annotation`, {
         method: "POST",
         headers: {
             Accept: "application/json",
@@ -62,6 +66,10 @@ export async function saveXml(path, className, fileName, fileContent) {
         },
         body: JSON.stringify({ path, className, fileName, fileContent }),
     });
+
+    if (!response.ok) {
+        throw new Error(`Falha ao salvar ${fileName}: HTTP ${response.status}`);
+    }
 }
 
 export async function getXml(path, fileName) {
@@ -71,8 +79,7 @@ export async function getXml(path, fileName) {
 }
 
 export async function saveConfig(path, config) {
-    // todo: treat exceptions
-    await fetch(`${API_URL}/datasets/save-config`, {
+    const response = await fetch(`${API_URL}/datasets/save-config`, {
         method: "POST",
         headers: {
             Accept: "application/json",
@@ -80,6 +87,12 @@ export async function saveConfig(path, config) {
         },
         body: JSON.stringify({ path, configString: JSON.stringify(config) }),
     });
+
+    if (!response.ok) {
+        throw new Error(
+            `Falha ao salvar configuracoes: HTTP ${response.status}`
+        );
+    }
 }
 
 export async function fetchCheckpointList() {
@@ -96,4 +109,34 @@ export async function loadCheckpoint(checkpoint) {
 
 export function requestOpenFolder(path) {
     fetch(`${API_URL}/datasets/open?path=${path}`);
+}
+
+// grava o .zip exportado numa pasta do computador onde o servidor roda;
+// devolve o caminho completo do arquivo criado
+export async function exportZip(dir, fileName, blob) {
+    const params = new URLSearchParams({ dir, fileName });
+    const response = await fetch(`${API_URL}/datasets/export?${params}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/zip" },
+        body: blob,
+    });
+
+    const text = await response.text();
+
+    if (!response.ok) {
+        throw new Error(text || `HTTP ${response.status}`);
+    }
+
+    return text;
+}
+
+export async function requestShutdown() {
+    const response = await fetch(`${API_URL}/app/shutdown`, {
+        method: "POST",
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `HTTP ${response.status}`);
+    }
 }
