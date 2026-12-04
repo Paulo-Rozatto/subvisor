@@ -1,112 +1,126 @@
-import { render } from "./renderer";
+import { emitStateChange } from "./events.js";
+import { isRealPolygon } from "./polygon-utils.js";
+import { render } from "./renderer.js";
 
 const MAX_STACK_SIZE = 20;
 
-class LimitedStack {
-    _items = [];
+const imageStacks = new WeakMap();
 
-    head() {
-        return this._items[0];
+function getStacks(image) {
+    if (!image) {
+        return null;
     }
-
-    pop() {
-        return this._items.pop();
+    let stacks = imageStacks.get(image);
+    if (!stacks) {
+        stacks = { undo: [], redo: [] };
+        imageStacks.set(image, stacks);
     }
+    return stacks;
+}
 
-    push(action) {
-        this._items.push(action);
-        if (this._items.length > MAX_STACK_SIZE) {
-            this._items.shift();
-        }
+function clonePoints(points) {
+    return (points || []).map((p) => ({ x: p.x, y: p.y }));
+}
+
+function captureSnapshot(image) {
+    return (image.annotations || [])
+        .filter((ann) => isRealPolygon(ann))
+        .map((ann) => ({
+            ref: ann,
+            class: ann.class,
+            points: clonePoints(ann.points),
+            hidden: Boolean(ann.hidden),
+        }));
+}
+
+function restoreSnapshot(image, snapshot) {
+    const helpers = (image.annotations || []).filter(
+        (ann) => !isRealPolygon(ann)
+    );
+
+    const restored = snapshot.map((item) => {
+        item.ref.class = item.class;
+        item.ref.points = clonePoints(item.points);
+        item.ref.hidden = item.hidden;
+        item.ref.dirty = true;
+        return item.ref;
+    });
+
+    image.annotations.length = 0;
+    image.annotations.push(...restored, ...helpers);
+}
+
+function pushToStack(stack, entry) {
+    stack.push(entry);
+    if (stack.length > MAX_STACK_SIZE) {
+        stack.shift();
     }
 }
 
-const undoStack = new LimitedStack();
-const redoStack = new LimitedStack();
+export function push(image, polygon = null) {
+    if (!image) {
+        return;
+    }
 
-export function push(image, polygon) {
-    undoStack.push({
+    const stacks = getStacks(image);
+    pushToStack(stacks.undo, {
         image,
-        saved: image.saved,
-        polygon: polygon,
-        copy: polygon?.points.map((p) => ({ x: p.x, y: p.y })) || null,
-        annLength: image.annotations.length,
+        polygon,
+        snapshot: captureSnapshot(image),
     });
+    stacks.redo.length = 0;
 }
 
 export function undo(focusedImage) {
-    if (undoStack.head()?.image !== focusedImage) {
-        return;
+    const stacks = getStacks(focusedImage);
+    if (!stacks || stacks.undo.length === 0) {
+        return false;
     }
 
-    const entry = undoStack.pop();
-
-    if (!entry) {
-        return;
-    }
+    const entry = stacks.undo.pop();
+    pushToStack(stacks.redo, {
+        image: focusedImage,
+        polygon: entry.polygon,
+        snapshot: captureSnapshot(focusedImage),
+    });
 
     // com o autosave o arquivo em disco pode ja conter o estado anterior ao
     // desfazer, entao a imagem volta a ficar "nao salva" para regravar
-    entry.image.saved = false;
-
-    if (entry.polygon === null) {
-        const polygon = entry.image.annotations.splice(entry.annLength, 1)[0];
-        entry.redoCopy = polygon;
-        redoStack.push(entry);
-        render();
-        return;
-    }
-
-    if (!entry.redoCopy) {
-        entry.redoCopy = entry.polygon.points.map((p) => ({ x: p.x, y: p.y }));
-    }
-
-    redoStack.push(entry);
-
-    entry.polygon.points = entry.copy;
-
-    const index = entry.image.annotations.findIndex(
-        (ann) => ann === entry.polygon
-    );
-
-    if (index === -1) {
-        entry.image.annotations.push(entry.polygon);
-    }
+    focusedImage.saved = false;
+    restoreSnapshot(focusedImage, entry.snapshot);
 
     render();
+    emitStateChange("undo");
+    return true;
 }
 
 export function redo(focusedImage) {
-    if (redoStack.head()?.image !== focusedImage) {
-        return;
+    const stacks = getStacks(focusedImage);
+    if (!stacks || stacks.redo.length === 0) {
+        return false;
     }
 
-    const entry = redoStack.pop();
+    const entry = stacks.redo.pop();
+    pushToStack(stacks.undo, {
+        image: focusedImage,
+        polygon: entry.polygon,
+        snapshot: captureSnapshot(focusedImage),
+    });
 
-    if (!entry) {
-        return;
-    }
-
-    entry.image.saved = false;
-
-    if (entry.polygon === null) {
-        entry.image.annotations.splice(entry.annLength, 0, entry.redoCopy);
-        undoStack.push(entry);
-        render();
-        return;
-    }
-
-    undoStack.push(entry);
-
-    entry.polygon.points = entry.redoCopy;
-
-    const index = entry.image.annotations.findIndex(
-        (ann) => ann === entry.polygon
-    );
-
-    if (index === -1) {
-        entry.image.annotations.push(entry.polygon);
-    }
+    focusedImage.saved = false;
+    restoreSnapshot(focusedImage, entry.snapshot);
 
     render();
+    emitStateChange("redo");
+    return true;
+}
+
+export function canUndo(image) {
+    const stacks = getStacks(image);
+    return Boolean(stacks && stacks.undo.length > 0);
+}
+
+export function canRedo(image) {
+    const stacks = getStacks(image);
+    return Boolean(stacks && stacks.redo.length > 0);
 }
